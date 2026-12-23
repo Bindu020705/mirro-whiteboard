@@ -1,0 +1,104 @@
+# Render Blueprint for Mirro (Free Tier)
+# Note: Free web services spin down after 15 minutes of inactivity.
+# Provision MongoDB Atlas (M0 free) and Upstash Redis (free TLS) externally
+# and set MONGODB_URI, REDIS_URL, CLIENT_ORIGIN, REALTIME_INTERNAL_URL, VITE_API_URL,
+# VITE_WS_URL, and optional AI_* variables in the Render dashboard.
+services:
+  - type: web
+    name: mirro-realtime
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./apps/realtime/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: REDIS_PUBSUB_ENABLED
+        value: "false"
+      - key: JWT_SECRET
+        sync: false
+      - key: INTERNAL_SERVICE_SECRET
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false
+
+  - type: web
+    name: mirro-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: REALTIME_INTERNAL_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: REFRESH_TOKEN_SECRET
+        sync: false
+      - key: INTERNAL_SERVICE_SECRET
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: ENABLE_EVAL_ENDPOINTS
+        value: "false"
+      - key: AI_PROVIDER
+        value: openai
+      - key: AI_MODEL
+        value: gpt-4o-mini
+      - key: AI_API_KEY
+        sync: false
+
+  - type: web
+    name: mirro-worker
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./apps/worker/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: REALTIME_INTERNAL_URL
+        sync: false
+      - key: INTERNAL_SERVICE_SECRET
+        sync: false
+      - key: AI_PROVIDER
+        value: openai
+      - key: AI_MODEL
+        value: gpt-4o-mini
+      - key: AI_API_KEY
+        sync: false
+
+  - type: web
+    name: mirro-web
+    runtime: static
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @mirro/shared build && pnpm --filter @mirro/web build
+    staticPublishPath: ./apps/web/dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL
+        sync: false
+      - key: VITE_WS_URL
+        sync: false

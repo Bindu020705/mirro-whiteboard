@@ -1,0 +1,1034 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import type Konva from 'konva';
+import {
+  ArrowLeft,
+  MousePointer2,
+  Hand,
+  StickyNote,
+  Square,
+  Circle,
+  Type,
+  ArrowRight,
+  Frame,
+  Undo2,
+  Redo2,
+  ZoomIn,
+  ZoomOut,
+  Maximize2,
+  Share2,
+  Download,
+  Sparkles,
+  MessageSquare,
+  History,
+  Trash2,
+  Copy,
+  Wifi,
+  WifiOff,
+  RefreshCw,
+  Send,
+  Loader2,
+  RotateCcw,
+  Save,
+  X,
+} from 'lucide-react';
+import {
+  canEditBoard,
+  canCommentOnBoard,
+  canManageBoard,
+  hasPermission,
+  type AIJobDTO,
+  type AISummaryOutput,
+  type BoardDTO,
+  type BoardMemberDTO,
+  type BoardVersionDTO,
+  type CommentDTO,
+  type Role,
+} from '@mirro/shared';
+import { apiFetch } from '../lib/api';
+import { exportObjectsAsSVG, exportStageAsPDF, exportStageAsPNG } from '../lib/export';
+import { useAuthStore } from '../store/useAuthStore';
+import { useBoardCollab, type SyncStatus } from '../hooks/useBoardCollab';
+import { CanvasStage, type CanvasTool } from '../components/CanvasStage';
+import { ShareModal } from '../components/ShareModal';
+
+const STICKY_COLORS = ['#FEF08A', '#BFDBFE', '#BBF7D0', '#FBCFE8', '#FED7AA', '#DDD6FE'];
+
+function SyncBadge({ status }: { status: SyncStatus }) {
+  const styles: Record<SyncStatus, { cls: string; label: string; icon: React.ReactNode }> = {
+    connected: {
+      cls: 'bg-emerald-50 text-[#21865B] border-emerald-200',
+      label: 'Connected',
+      icon: <Wifi className="h-3.5 w-3.5" />,
+    },
+    syncing: {
+      cls: 'bg-indigo-50 text-[#5557D9] border-indigo-200',
+      label: 'Syncing',
+      icon: <RefreshCw className="h-3.5 w-3.5 animate-spin" />,
+    },
+    connecting: {
+      cls: 'bg-slate-50 text-[#697386] border-slate-200',
+      label: 'Connecting',
+      icon: <RefreshCw className="h-3.5 w-3.5 animate-spin" />,
+    },
+    reconnecting: {
+      cls: 'bg-amber-50 text-[#B7791F] border-amber-200',
+      label: 'Reconnecting',
+      icon: <RefreshCw className="h-3.5 w-3.5 animate-spin" />,
+    },
+    offline: {
+      cls: 'bg-red-50 text-[#C2413B] border-red-200',
+      label: 'Offline (saved locally)',
+      icon: <WifiOff className="h-3.5 w-3.5" />,
+    },
+  };
+  const cfg = styles[status];
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${cfg.cls}`}
+    >
+      {cfg.icon}
+      <span className="hidden sm:inline">{cfg.label}</span>
+    </span>
+  );
+}
+
+export function BoardPage() {
+  const { boardId = '' } = useParams();
+  const [searchParams] = useSearchParams();
+  const shareToken = searchParams.get('share');
+  const navigate = useNavigate();
+  const { user } = useAuthStore();
+
+  const [board, setBoard] = useState<BoardDTO | null>(null);
+  const [role, setRole] = useState<Role>('viewer');
+  const [titleDraft, setTitleDraft] = useState('');
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [members, setMembers] = useState<BoardMemberDTO[]>([]);
+
+  const [tool, setTool] = useState<CanvasTool>('select');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [stagePos, setStagePos] = useState({ x: 80, y: 60 });
+  const [scale, setScale] = useState(1);
+  const stageRef = useRef<Konva.Stage | null>(null);
+
+  const [panelTab, setPanelTab] = useState<'ai' | 'comments' | 'history' | null>('ai');
+  const [showShare, setShowShare] = useState(false);
+  const [showExport, setShowExport] = useState(false);
+
+  // Comments
+  const [comments, setComments] = useState<CommentDTO[]>([]);
+  const [commentBody, setCommentBody] = useState('');
+  const [commentMentions, setCommentMentions] = useState<string[]>([]);
+
+  // Versions
+  const [versions, setVersions] = useState<BoardVersionDTO[]>([]);
+  const [versionLabel, setVersionLabel] = useState('');
+
+  // AI Facilitator
+  const [diagramPrompt, setDiagramPrompt] = useState('');
+  const [aiJobs, setAiJobs] = useState<AIJobDTO[]>([]);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+
+  const loadBoardMeta = async () => {
+    try {
+      if (shareToken && !user) {
+        const shared = await apiFetch<{ board: { id: string; title: string; description?: string }; role: Role }>(
+          `/api/boards/share/${encodeURIComponent(shareToken)}`
+        );
+        setBoard({
+          id: shared.board.id,
+          workspaceId: '',
+          title: shared.board.title,
+          description: shared.board.description,
+          createdBy: '',
+          role: shared.role,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        });
+        setRole(shared.role);
+        setTitleDraft(shared.board.title);
+        return;
+      }
+
+      const data = await apiFetch<{ board: BoardDTO }>(`/api/boards/${boardId}`);
+      setBoard(data.board);
+      setRole(data.board.role);
+      setTitleDraft(data.board.title);
+
+      const [c, m, v, aj] = await Promise.all([
+        apiFetch<{ comments: CommentDTO[] }>(`/api/boards/${boardId}/comments`).catch(() => ({
+          comments: [],
+        })),
+        apiFetch<{ members: BoardMemberDTO[] }>(`/api/boards/${boardId}/members`).catch(() => ({
+          members: [],
+        })),
+        apiFetch<{ versions: BoardVersionDTO[] }>(`/api/boards/${boardId}/versions`).catch(() => ({
+          versions: [],
+        })),
+        apiFetch<{ jobs: AIJobDTO[] }>(`/api/boards/${boardId}/ai-jobs`).catch(() => ({ jobs: [] })),
+      ]);
+      setComments(c.comments);
+      setMembers(m.members);
+      setVersions(v.versions);
+      setAiJobs(aj.jobs);
+    } catch (err) {
+      setLoadError((err as Error).message);
+    }
+  };
+
+  useEffect(() => {
+    if (boardId) void loadBoardMeta();
+  }, [boardId, shareToken]);
+
+  const collab = useBoardCollab({
+    boardId,
+    user: user ? { id: user.id, name: user.name } : null,
+    role,
+    shareToken,
+    onMetaMessage: (msg) => {
+      if (msg.type === 'comment_created') {
+        void apiFetch<{ comments: CommentDTO[] }>(`/api/boards/${boardId}/comments`)
+          .then((d) => setComments(d.comments))
+          .catch(() => {});
+      }
+      if (msg.type === 'ai_job_update') {
+        void apiFetch<{ jobs: AIJobDTO[] }>(`/api/boards/${boardId}/ai-jobs`)
+          .then((d) => setAiJobs(d.jobs))
+          .catch(() => {});
+      }
+    },
+  });
+
+  const canEdit = canEditBoard(role);
+  const canComment = canCommentOnBoard(role);
+  const canManage = canManageBoard(role);
+  const canRestore = hasPermission(role, 'board:restore_version');
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) collab.redo();
+        else collab.undo();
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && canEdit && selectedIds.length > 0) {
+        e.preventDefault();
+        collab.deleteObjects(selectedIds);
+        setSelectedIds([]);
+      } else if (e.key === 'Escape') {
+        setTool('select');
+        setSelectedIds([]);
+      } else if (e.key.toLowerCase() === 'v') {
+        setTool('select');
+      } else if (e.key.toLowerCase() === 'h') {
+        setTool('hand');
+      } else if (e.key.toLowerCase() === 'n' && canEdit) {
+        setTool('sticky');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [canEdit, selectedIds, collab]);
+
+  const commentCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const c of comments) {
+      if (c.objectId) counts[c.objectId] = (counts[c.objectId] ?? 0) + 1;
+    }
+    return counts;
+  }, [comments]);
+
+  const selectedObjects = useMemo(
+    () => collab.objects.filter((o) => selectedIds.includes(o.id)),
+    [collab.objects, selectedIds]
+  );
+
+  const selectedStickyIds = useMemo(
+    () => selectedObjects.filter((o) => o.type === 'sticky').map((o) => o.id),
+    [selectedObjects]
+  );
+
+  const handleSaveTitle = async () => {
+    if (!board || !canEdit || !titleDraft.trim() || titleDraft === board.title) return;
+    try {
+      const updated = await apiFetch<{ board: BoardDTO }>(`/api/boards/${boardId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ title: titleDraft.trim() }),
+      });
+      setBoard(updated.board);
+    } catch {
+      setTitleDraft(board.title);
+    }
+  };
+
+  const handleZoomToFit = () => {
+    if (collab.objects.length === 0) {
+      setScale(1);
+      setStagePos({ x: 80, y: 60 });
+      return;
+    }
+    const minX = Math.min(...collab.objects.map((o) => o.x));
+    const minY = Math.min(...collab.objects.map((o) => o.y));
+    const maxX = Math.max(...collab.objects.map((o) => o.x + o.w));
+    const maxY = Math.max(...collab.objects.map((o) => o.y + o.h));
+    const bw = Math.max(200, maxX - minX + 120);
+    const bh = Math.max(200, maxY - minY + 120);
+    const vw = window.innerWidth - (panelTab ? 360 : 40);
+    const vh = window.innerHeight - 100;
+    const nextScale = Math.min(1.2, Math.max(0.2, Math.min(vw / bw, vh / bh)));
+    setScale(nextScale);
+    setStagePos({
+      x: (vw - bw * nextScale) / 2 - (minX - 60) * nextScale,
+      y: (vh - bh * nextScale) / 2 - (minY - 60) * nextScale,
+    });
+  };
+
+  const handleDuplicate = () => {
+    for (const obj of selectedObjects) {
+      collab.createObject({
+        ...obj,
+        id: `obj_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`,
+        x: obj.x + 28,
+        y: obj.y + 28,
+      });
+    }
+  };
+
+  const handleAddComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!commentBody.trim()) return;
+    try {
+      const data = await apiFetch<{ comment: CommentDTO }>(`/api/boards/${boardId}/comments`, {
+        method: 'POST',
+        body: JSON.stringify({
+          objectId: selectedIds[0] ?? null,
+          body: commentBody.trim(),
+          mentions: commentMentions,
+        }),
+      });
+      setComments((prev) => [...prev, data.comment]);
+      setCommentBody('');
+      setCommentMentions([]);
+    } catch (err) {
+      alert((err as Error).message);
+    }
+  };
+
+  const handleCreateVersion = async () => {
+    try {
+      const data = await apiFetch<{ version: BoardVersionDTO }>(`/api/boards/${boardId}/versions`, {
+        method: 'POST',
+        body: JSON.stringify({ label: versionLabel.trim() || `Snapshot ${new Date().toLocaleTimeString()}` }),
+      });
+      setVersions((prev) => [data.version, ...prev]);
+      setVersionLabel('');
+    } catch (err) {
+      alert((err as Error).message);
+    }
+  };
+
+  const handleRestoreVersion = async (v: BoardVersionDTO) => {
+    if (!window.confirm(`Restore version #${v.versionNumber}? Current state will be backed up automatically.`)) {
+      return;
+    }
+    try {
+      await apiFetch(`/api/boards/${boardId}/versions/${v.id}/restore`, { method: 'POST' });
+      const fresh = await apiFetch<{ versions: BoardVersionDTO[] }>(`/api/boards/${boardId}/versions`);
+      setVersions(fresh.versions);
+    } catch (err) {
+      alert((err as Error).message);
+    }
+  };
+
+  const triggerAIJob = async (payload: Record<string, unknown>) => {
+    setAiBusy(true);
+    setAiError(null);
+    try {
+      const res = await apiFetch<{ job: AIJobDTO }>(`/api/boards/${boardId}/ai-jobs`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      setAiJobs((prev) => [res.job, ...prev]);
+      // Poll briefly if WS meta doesn't arrive
+      const jobId = res.job.id;
+      const poll = window.setInterval(async () => {
+        try {
+          const check = await apiFetch<{ job: AIJobDTO }>(`/api/ai-jobs/${jobId}`);
+          setAiJobs((prev) => prev.map((j) => (j.id === jobId ? check.job : j)));
+          if (check.job.status === 'completed' || check.job.status === 'failed') {
+            clearInterval(poll);
+          }
+        } catch {
+          clearInterval(poll);
+        }
+      }, 2000);
+    } catch (err) {
+      setAiError((err as Error).message);
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
+  if (loadError) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#F7F8FA] p-6 text-center">
+        <div className="max-w-md rounded-2xl border border-[#E3E7ED] bg-white p-8 shadow-sm">
+          <h1 className="text-lg font-semibold text-[#20242C]">Unable to open board</h1>
+          <p className="mt-2 text-sm text-[#697386]">{loadError}</p>
+          <button
+            type="button"
+            onClick={() => navigate('/dashboard')}
+            className="mt-5 rounded-lg bg-[#5557D9] px-4 py-2 text-sm font-medium text-white"
+          >
+            Back to dashboard
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const tools: Array<{ id: CanvasTool; label: string; icon: React.ReactNode; editable?: boolean }> = [
+    { id: 'select', label: 'Select (V)', icon: <MousePointer2 className="h-4 w-4" /> },
+    { id: 'hand', label: 'Hand / Pan (H)', icon: <Hand className="h-4 w-4" /> },
+    { id: 'sticky', label: 'Sticky note (N)', icon: <StickyNote className="h-4 w-4" />, editable: true },
+    { id: 'rect', label: 'Rectangle', icon: <Square className="h-4 w-4" />, editable: true },
+    { id: 'ellipse', label: 'Ellipse', icon: <Circle className="h-4 w-4" />, editable: true },
+    { id: 'text', label: 'Text', icon: <Type className="h-4 w-4" />, editable: true },
+    { id: 'connector', label: 'Connector', icon: <ArrowRight className="h-4 w-4" />, editable: true },
+    { id: 'frame', label: 'Frame', icon: <Frame className="h-4 w-4" />, editable: true },
+  ];
+
+  const filteredComments = selectedIds.length === 1
+    ? comments.filter((c) => c.objectId === selectedIds[0])
+    : comments;
+
+  return (
+    <div className="flex h-screen flex-col overflow-hidden bg-[#F7F8FA]">
+      {/* Top Bar */}
+      <header className="z-20 flex h-14 shrink-0 items-center justify-between border-b border-[#E3E7ED] bg-white px-3 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => navigate('/dashboard')}
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-[#697386] hover:bg-[#F3F4F6] hover:text-[#20242C]"
+            aria-label="Back to workspace"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+          <input
+            value={titleDraft}
+            onChange={(e) => setTitleDraft(e.target.value)}
+            onBlur={() => void handleSaveTitle()}
+            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+            readOnly={!canEdit}
+            className="max-w-[180px] truncate rounded-md bg-transparent px-2 py-1 text-sm font-semibold text-[#20242C] hover:bg-[#F3F4F6] focus:bg-[#F3F4F6] focus:outline-none sm:max-w-xs"
+            aria-label="Board title"
+          />
+          <span className="hidden rounded-full bg-[#F3F4F6] px-2 py-0.5 text-[10px] font-medium capitalize text-[#475569] sm:inline">
+            {role}
+          </span>
+          <SyncBadge status={collab.status} />
+        </div>
+
+        <div className="flex items-center gap-2">
+          {/* Online participants */}
+          <div className="hidden items-center -space-x-1.5 sm:flex" title="Online collaborators">
+            {collab.participants.slice(0, 5).map((p) => (
+              <div
+                key={p.userId}
+                style={{ backgroundColor: p.color }}
+                title={`${p.name} (${p.role})`}
+                className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white text-[11px] font-semibold text-white"
+              >
+                {p.name.charAt(0).toUpperCase()}
+              </div>
+            ))}
+            {collab.participants.length > 5 && (
+              <div className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-slate-200 text-[10px] font-semibold text-slate-700">
+                +{collab.participants.length - 5}
+              </div>
+            )}
+          </div>
+
+          {/* Export */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setShowExport((v) => !v)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E3E7ED] bg-white px-2.5 text-xs font-medium text-[#20242C] hover:bg-[#F3F4F6]"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Export</span>
+            </button>
+            {showExport && (
+              <>
+                <div className="fixed inset-0 z-30" onClick={() => setShowExport(false)} />
+                <div className="absolute right-0 top-10 z-40 w-40 rounded-xl border border-[#E3E7ED] bg-white p-1.5 shadow-lg">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      exportStageAsPNG(stageRef.current, board?.title ?? 'board');
+                      setShowExport(false);
+                    }}
+                    className="block w-full rounded-lg px-3 py-2 text-left text-xs hover:bg-[#F3F4F6]"
+                  >
+                    Export as PNG
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      exportObjectsAsSVG(collab.objects, board?.title ?? 'board');
+                      setShowExport(false);
+                    }}
+                    className="block w-full rounded-lg px-3 py-2 text-left text-xs hover:bg-[#F3F4F6]"
+                  >
+                    Export as SVG
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      exportStageAsPDF(stageRef.current, board?.title ?? 'board');
+                      setShowExport(false);
+                    }}
+                    className="block w-full rounded-lg px-3 py-2 text-left text-xs hover:bg-[#F3F4F6]"
+                  >
+                    Export as PDF
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+
+          {user && (
+            <button
+              type="button"
+              onClick={() => setShowShare(true)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#5557D9] px-3 text-xs font-medium text-white hover:bg-[#4446C2]"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Share</span>
+            </button>
+          )}
+
+          {/* Panel tabs */}
+          <div className="flex rounded-lg border border-[#E3E7ED] bg-[#F7F8FA] p-0.5">
+            <button
+              type="button"
+              onClick={() => setPanelTab(panelTab === 'ai' ? null : 'ai')}
+              className={`rounded-md p-1.5 ${panelTab === 'ai' ? 'bg-white text-[#5557D9] shadow-sm' : 'text-[#697386]'}`}
+              title="AI Facilitator"
+              aria-label="AI Facilitator"
+            >
+              <Sparkles className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setPanelTab(panelTab === 'comments' ? null : 'comments')}
+              className={`rounded-md p-1.5 ${panelTab === 'comments' ? 'bg-white text-[#5557D9] shadow-sm' : 'text-[#697386]'}`}
+              title="Comments"
+              aria-label="Comments"
+            >
+              <MessageSquare className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setPanelTab(panelTab === 'history' ? null : 'history')}
+              className={`rounded-md p-1.5 ${panelTab === 'history' ? 'bg-white text-[#5557D9] shadow-sm' : 'text-[#697386]'}`}
+              title="Version History"
+              aria-label="Version History"
+            >
+              <History className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {collab.errorMsg && (
+        <div className="flex items-center justify-between bg-red-50 px-4 py-1.5 text-xs text-[#C2413B]">
+          <span>{collab.errorMsg}</span>
+          <button type="button" onClick={collab.clearError}>
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Main Workspace Area */}
+      <div className="relative flex flex-1 overflow-hidden">
+        {/* Left Floating Toolbar */}
+        <aside className="absolute left-3 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-1 rounded-xl border border-[#E3E7ED] bg-white p-1.5 shadow-md">
+          {tools.map((t) => {
+            const disabled = t.editable && !canEdit;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                disabled={disabled}
+                onClick={() => setTool(t.id)}
+                title={disabled ? `${t.label} (read-only role)` : t.label}
+                aria-label={t.label}
+                className={`flex h-9 w-9 items-center justify-center rounded-lg transition ${
+                  tool === t.id
+                    ? 'bg-[#EEF2FF] text-[#5557D9]'
+                    : 'text-[#475569] hover:bg-[#F3F4F6]'
+                } disabled:cursor-not-allowed disabled:opacity-40`}
+              >
+                {t.icon}
+              </button>
+            );
+          })}
+        </aside>
+
+        {/* Contextual Selection Toolbar */}
+        {canEdit && selectedObjects.length > 0 && (
+          <div className="absolute left-1/2 top-4 z-20 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-[#E3E7ED] bg-white px-3 py-1.5 shadow-md">
+            <span className="text-xs font-medium text-[#697386]">
+              {selectedObjects.length} selected
+            </span>
+            <div className="h-4 w-px bg-[#E3E7ED]" />
+            {STICKY_COLORS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => {
+                  for (const o of selectedObjects) {
+                    collab.updateObject(o.id, { style: { ...o.style, fill: c } });
+                  }
+                }}
+                style={{ backgroundColor: c }}
+                className="h-5 w-5 rounded-full border border-black/15 transition hover:scale-110"
+                aria-label={`Set color ${c}`}
+              />
+            ))}
+            <div className="h-4 w-px bg-[#E3E7ED]" />
+            <button
+              type="button"
+              onClick={handleDuplicate}
+              className="rounded p-1 text-[#475569] hover:bg-[#F3F4F6]"
+              title="Duplicate"
+            >
+              <Copy className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                collab.deleteObjects(selectedIds);
+                setSelectedIds([]);
+              }}
+              className="rounded p-1 text-[#C2413B] hover:bg-red-50"
+              title="Delete"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
+        {/* Canvas */}
+        <div className="flex-1">
+          <CanvasStage
+            objects={collab.objects}
+            tool={tool}
+            canEdit={canEdit}
+            selectedIds={selectedIds}
+            participants={collab.participants}
+            localUserId={user?.id ?? 'guest'}
+            stagePos={stagePos}
+            scale={scale}
+            commentCounts={commentCounts}
+            stageRef={stageRef}
+            onStagePosChange={setStagePos}
+            onScaleChange={setScale}
+            onSelect={(ids) => {
+              setSelectedIds(ids);
+              collab.updateSelection(ids);
+            }}
+            onCreateObject={collab.createObject}
+            onUpdateObject={collab.updateObject}
+            onCursorMove={collab.updateCursor}
+            onToolUsed={() => setTool('select')}
+          />
+        </div>
+
+        {/* Bottom Controls */}
+        <div className="absolute bottom-4 left-4 z-20 flex items-center gap-1 rounded-xl border border-[#E3E7ED] bg-white p-1 shadow-md">
+          <button
+            type="button"
+            disabled={!collab.canUndo || !canEdit}
+            onClick={collab.undo}
+            className="rounded-lg p-1.5 text-[#475569] hover:bg-[#F3F4F6] disabled:opacity-40"
+            title="Undo (Ctrl+Z)"
+            aria-label="Undo"
+          >
+            <Undo2 className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            disabled={!collab.canRedo || !canEdit}
+            onClick={collab.redo}
+            className="rounded-lg p-1.5 text-[#475569] hover:bg-[#F3F4F6] disabled:opacity-40"
+            title="Redo (Ctrl+Shift+Z)"
+            aria-label="Redo"
+          >
+            <Redo2 className="h-4 w-4" />
+          </button>
+          <div className="mx-1 h-4 w-px bg-[#E3E7ED]" />
+          <button
+            type="button"
+            onClick={() => setScale((s) => Math.max(0.15, s / 1.15))}
+            className="rounded-lg p-1.5 text-[#475569] hover:bg-[#F3F4F6]"
+            aria-label="Zoom out"
+          >
+            <ZoomOut className="h-4 w-4" />
+          </button>
+          <span className="min-w-[44px] text-center text-xs font-medium text-[#20242C]">
+            {Math.round(scale * 100)}%
+          </span>
+          <button
+            type="button"
+            onClick={() => setScale((s) => Math.min(4, s * 1.15))}
+            className="rounded-lg p-1.5 text-[#475569] hover:bg-[#F3F4F6]"
+            aria-label="Zoom in"
+          >
+            <ZoomIn className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={handleZoomToFit}
+            className="rounded-lg p-1.5 text-[#475569] hover:bg-[#F3F4F6]"
+            title="Zoom to fit"
+            aria-label="Zoom to fit"
+          >
+            <Maximize2 className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Right Side Panel */}
+        {panelTab && (
+          <aside className="z-20 flex w-80 shrink-0 flex-col border-l border-[#E3E7ED] bg-white shadow-sm">
+            <div className="flex items-center justify-between border-b border-[#E3E7ED] px-4 py-3">
+              <h2 className="text-sm font-semibold text-[#20242C]">
+                {panelTab === 'ai'
+                  ? 'AI Facilitator'
+                  : panelTab === 'comments'
+                    ? 'Comments'
+                    : 'Version History'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setPanelTab(null)}
+                className="rounded p-1 text-[#697386] hover:bg-[#F3F4F6]"
+                aria-label="Close panel"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4">
+              {panelTab === 'ai' && (
+                <div className="space-y-4">
+                  {aiError && (
+                    <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-[#C2413B]">
+                      {aiError}
+                    </div>
+                  )}
+
+                  {/* Sticky clustering */}
+                  <div className="rounded-xl border border-[#E3E7ED] p-3.5">
+                    <h3 className="text-xs font-semibold text-[#20242C]">Cluster Sticky Notes</h3>
+                    <p className="mt-1 text-xs text-[#697386]">
+                      Select 2+ sticky notes on the canvas to group them into themed frames.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={!canEdit || aiBusy || selectedStickyIds.length < 2}
+                      onClick={() =>
+                        void triggerAIJob({
+                          type: 'cluster_stickies',
+                          selectedIds: selectedStickyIds,
+                        })
+                      }
+                      className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#5557D9] px-3 py-2 text-xs font-medium text-white hover:bg-[#4446C2] disabled:opacity-50"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Cluster ({selectedStickyIds.length} selected)
+                    </button>
+                  </div>
+
+                  {/* Text to diagram */}
+                  <div className="rounded-xl border border-[#E3E7ED] p-3.5">
+                    <h3 className="text-xs font-semibold text-[#20242C]">Text to Editable Diagram</h3>
+                    <textarea
+                      rows={3}
+                      value={diagramPrompt}
+                      onChange={(e) => setDiagramPrompt(e.target.value)}
+                      placeholder="e.g. Design a URL shortener with API gateway, app server, cache, and database"
+                      className="mt-2 w-full rounded-lg border border-[#E3E7ED] p-2 text-xs focus:border-[#5557D9] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={!canEdit || aiBusy || diagramPrompt.trim().length < 5}
+                      onClick={() =>
+                        void triggerAIJob({
+                          type: 'text_to_diagram',
+                          prompt: diagramPrompt.trim(),
+                          anchorX: Math.round(-stagePos.x / scale + 120),
+                          anchorY: Math.round(-stagePos.y / scale + 120),
+                        })
+                      }
+                      className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#5557D9] px-3 py-2 text-xs font-medium text-white hover:bg-[#4446C2] disabled:opacity-50"
+                    >
+                      {aiBusy ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Sparkles className="h-3.5 w-3.5" />
+                      )}
+                      Generate diagram
+                    </button>
+                  </div>
+
+                  {/* Board summary */}
+                  <div className="rounded-xl border border-[#E3E7ED] p-3.5">
+                    <h3 className="text-xs font-semibold text-[#20242C]">Board Summary</h3>
+                    <p className="mt-1 text-xs text-[#697386]">
+                      Extract key themes, decisions, and action items from this board.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={aiBusy}
+                      onClick={() =>
+                        void triggerAIJob({
+                          type: 'board_summary',
+                          writeToBoard: false,
+                        })
+                      }
+                      className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#E3E7ED] bg-white px-3 py-2 text-xs font-medium text-[#20242C] hover:bg-[#F3F4F6]"
+                    >
+                      Summarize board
+                    </button>
+                  </div>
+
+                  {/* Recent AI Jobs */}
+                  {aiJobs.length > 0 && (
+                    <div className="space-y-2 pt-2">
+                      <h4 className="text-[11px] font-semibold uppercase tracking-wide text-[#697386]">
+                        Recent AI Jobs
+                      </h4>
+                      {aiJobs.slice(0, 6).map((job) => (
+                        <div
+                          key={job.id}
+                          className="rounded-lg border border-[#E3E7ED] bg-[#F7F8FA] p-2.5 text-xs"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="font-medium capitalize text-[#20242C]">
+                              {job.type.replace(/_/g, ' ')}
+                            </span>
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-medium capitalize ${
+                                job.status === 'completed'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : job.status === 'failed'
+                                    ? 'bg-red-100 text-red-700'
+                                    : 'bg-indigo-100 text-indigo-700'
+                              }`}
+                            >
+                              {job.status} {job.status === 'processing' ? `${job.progress}%` : ''}
+                            </span>
+                          </div>
+                          {job.error && (
+                            <p className="mt-1 text-[11px] text-[#C2413B]">{job.error}</p>
+                          )}
+                          {job.status === 'completed' &&
+                            job.type === 'board_summary' &&
+                            job.result && (
+                              <div className="mt-2 space-y-1.5 border-t border-[#E3E7ED] pt-2 text-[11px] text-[#20242C]">
+                                <p>{(job.result as unknown as AISummaryOutput).overview}</p>
+                                {Array.isArray((job.result as unknown as AISummaryOutput).actionItems) && (
+                                  <ul className="list-disc pl-4 text-[#475569]">
+                                    {(job.result as unknown as AISummaryOutput).actionItems.map((a, i) => (
+                                      <li key={i}>{a.task}</li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </div>
+                            )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {panelTab === 'comments' && (
+                <div className="flex h-full flex-col gap-3">
+                  <div className="text-[11px] text-[#697386]">
+                    {selectedIds.length === 1
+                      ? 'Showing comments for selected object.'
+                      : 'Showing all board comments. Select an object to attach a comment.'}
+                  </div>
+                  <div className="flex-1 space-y-2.5 overflow-y-auto">
+                    {filteredComments.length === 0 && (
+                      <div className="rounded-xl border border-dashed border-[#E3E7ED] py-8 text-center text-xs text-[#697386]">
+                        No comments yet.
+                      </div>
+                    )}
+                    {filteredComments.map((c) => (
+                      <div key={c.id} className="rounded-xl border border-[#E3E7ED] bg-[#F7F8FA] p-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-[#20242C]">
+                            {c.authorName}
+                          </span>
+                          <span className="text-[10px] text-[#94A3B8]">
+                            {new Date(c.createdAt).toLocaleTimeString()}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-[#20242C]">{c.body}</p>
+                        {(c.authorId === user?.id || canManage) && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await apiFetch(`/api/boards/${boardId}/comments/${c.id}`, {
+                                method: 'DELETE',
+                              }).catch(() => {});
+                              setComments((prev) => prev.filter((x) => x.id !== c.id));
+                            }}
+                            className="mt-1.5 text-[10px] text-[#C2413B] hover:underline"
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+
+                  {canComment ? (
+                    <form onSubmit={handleAddComment} className="space-y-2 border-t border-[#E3E7ED] pt-3">
+                      {members.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {members
+                            .filter((m) => m.userId !== user?.id)
+                            .slice(0, 5)
+                            .map((m) => {
+                              const active = commentMentions.includes(m.userId);
+                              return (
+                                <button
+                                  key={m.userId}
+                                  type="button"
+                                  onClick={() => {
+                                    setCommentMentions((prev) =>
+                                      active
+                                        ? prev.filter((id) => id !== m.userId)
+                                        : [...prev, m.userId]
+                                    );
+                                    if (!active && !commentBody.includes(`@${m.name}`)) {
+                                      setCommentBody((b) => `${b}${b ? ' ' : ''}@${m.name} `);
+                                    }
+                                  }}
+                                  className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                                    active
+                                      ? 'bg-[#5557D9] text-white'
+                                      : 'bg-[#F3F4F6] text-[#475569] hover:bg-[#E3E7ED]'
+                                  }`}
+                                >
+                                  @{m.name.split(' ')[0]}
+                                </button>
+                              );
+                            })}
+                        </div>
+                      )}
+                      <div className="flex gap-2">
+                        <input
+                          value={commentBody}
+                          onChange={(e) => setCommentBody(e.target.value)}
+                          placeholder="Write a comment..."
+                          className="flex-1 rounded-lg border border-[#E3E7ED] px-3 py-2 text-xs focus:border-[#5557D9] focus:outline-none"
+                        />
+                        <button
+                          type="submit"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#5557D9] text-white hover:bg-[#4446C2]"
+                          aria-label="Send comment"
+                        >
+                          <Send className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div className="rounded-lg bg-[#F3F4F6] px-3 py-2 text-center text-xs text-[#697386]">
+                      Viewer role cannot post comments.
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {panelTab === 'history' && (
+                <div className="space-y-3">
+                  {canEdit && (
+                    <div className="flex gap-2">
+                      <input
+                        value={versionLabel}
+                        onChange={(e) => setVersionLabel(e.target.value)}
+                        placeholder="Version label..."
+                        className="flex-1 rounded-lg border border-[#E3E7ED] px-2.5 py-1.5 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleCreateVersion()}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#5557D9] px-2.5 py-1.5 text-xs font-medium text-white"
+                      >
+                        <Save className="h-3.5 w-3.5" /> Save
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    {versions.length === 0 && (
+                      <div className="rounded-xl border border-dashed border-[#E3E7ED] py-8 text-center text-xs text-[#697386]">
+                        No saved versions yet.
+                      </div>
+                    )}
+                    {versions.map((v) => (
+                      <div key={v.id} className="rounded-xl border border-[#E3E7ED] p-3 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-[#20242C]">
+                            v{v.versionNumber} {v.label ? `— ${v.label}` : ''}
+                          </span>
+                          <span className="text-[10px] text-[#697386]">{v.objectCount} objs</span>
+                        </div>
+                        <div className="mt-1 text-[10px] text-[#94A3B8]">
+                          {new Date(v.createdAt).toLocaleString()}
+                          {v.createdByName ? ` · ${v.createdByName}` : ''}
+                        </div>
+                        {canRestore && (
+                          <button
+                            type="button"
+                            onClick={() => void handleRestoreVersion(v)}
+                            className="mt-2 inline-flex items-center gap-1 rounded-md border border-[#E3E7ED] px-2 py-1 text-[11px] font-medium text-[#5557D9] hover:bg-[#EEF2FF]"
+                          >
+                            <RotateCcw className="h-3 w-3" /> Restore version
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </aside>
+        )}
+      </div>
+
+      {showShare && board && (
+        <ShareModal
+          boardId={board.id}
+          boardTitle={board.title}
+          canManage={canManage}
+          onClose={() => setShowShare(false)}
+        />
+      )}
+    </div>
+  );
+}

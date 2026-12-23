@@ -1,0 +1,28 @@
+{
+  "name": "mirro",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mirro — Real-Time Collaborative Whiteboard with an AI Facilitator",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"@mirro/*\" dev",
+    "dev:api": "pnpm --filter @mirro/api dev",
+    "dev:realtime": "pnpm --filter @mirro/realtime dev",
+    "dev:worker": "pnpm --filter @mirro/worker dev",
+    "dev:web": "pnpm --filter @mirro/web dev",
+    "build": "pnpm --filter @mirro/shared build && pnpm --filter @mirro/api build && pnpm --filter @mirro/realtime build && pnpm --filter @mirro/worker build && pnpm --filter @mirro/web build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "test:e2e": "playwright test",
+    "clean": "pnpm -r clean"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

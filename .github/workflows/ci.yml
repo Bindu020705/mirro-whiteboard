@@ -1,0 +1,36 @@
+name: Mirro CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+      - name: Build shared package
+        run: pnpm --filter @mirro/shared build
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Lint
+        run: pnpm lint
+      - name: Run tests
+        run: pnpm test
+      - name: Build all apps
+        run: pnpm build
+      - name: Build Docker images
+        run: |
+          docker build -f apps/api/Dockerfile -t mirro-api:ci .
+          docker build -f apps/realtime/Dockerfile -t mirro-realtime:ci .
+          docker build -f apps/worker/Dockerfile -t mirro-worker:ci .
+          docker build -f apps/web/Dockerfile -t mirro-web:ci .

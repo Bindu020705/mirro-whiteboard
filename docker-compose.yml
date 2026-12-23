@@ -1,0 +1,121 @@
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mirro_mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - mirro_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  realtime:
+    build:
+      context: .
+      dockerfile: apps/realtime/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "1234:1234"
+    environment:
+      NODE_ENV: development
+      REALTIME_PORT: 1234
+      MONGODB_URI: mongodb://mongo:27017/mirro
+      REDIS_URL: redis://redis:6379
+      REDIS_PUBSUB_ENABLED: "false"
+      JWT_SECRET: ${JWT_SECRET:-replace_with_local_jwt_secret}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-replace_with_local_internal_secret}
+      CLIENT_ORIGIN: http://localhost:5173
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+    environment:
+      NODE_ENV: development
+      PORT: 4000
+      MONGODB_URI: mongodb://mongo:27017/mirro
+      REDIS_URL: redis://redis:6379
+      REALTIME_INTERNAL_URL: http://realtime:1234
+      JWT_SECRET: ${JWT_SECRET:-replace_with_local_jwt_secret}
+      REFRESH_TOKEN_SECRET: ${REFRESH_TOKEN_SECRET:-replace_with_local_refresh_secret}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-replace_with_local_internal_secret}
+      CLIENT_ORIGIN: http://localhost:5173
+      AI_PROVIDER: ${AI_PROVIDER:-openai}
+      AI_MODEL: ${AI_MODEL:-gpt-4o-mini}
+      AI_API_KEY: ${AI_API_KEY:-}
+      ENABLE_EVAL_ENDPOINTS: ${ENABLE_EVAL_ENDPOINTS:-false}
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      realtime:
+        condition: service_started
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "4010:4010"
+    environment:
+      NODE_ENV: development
+      MONGODB_URI: mongodb://mongo:27017/mirro
+      REDIS_URL: redis://redis:6379
+      REALTIME_INTERNAL_URL: http://realtime:1234
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-replace_with_local_internal_secret}
+      AI_PROVIDER: ${AI_PROVIDER:-openai}
+      AI_MODEL: ${AI_MODEL:-gpt-4o-mini}
+      AI_API_KEY: ${AI_API_KEY:-}
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      realtime:
+        condition: service_started
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        VITE_API_URL: ""
+        VITE_WS_URL: ""
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      api:
+        condition: service_started
+      realtime:
+        condition: service_started
+
+volumes:
+  mirro_mongo_data:
+  mirro_redis_data:

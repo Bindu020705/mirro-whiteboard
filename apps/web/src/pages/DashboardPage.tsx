@@ -1,0 +1,523 @@
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Plus,
+  Search,
+  LogOut,
+  Users,
+  LayoutGrid,
+  FolderPlus,
+  Trash2,
+  X,
+  Clock,
+  Layers,
+} from 'lucide-react';
+import {
+  BOARD_TEMPLATES,
+  type BoardDTO,
+  type TemplateId,
+  type WorkspaceDTO,
+  type WorkspaceMemberDTO,
+} from '@mirro/shared';
+import { apiFetch } from '../lib/api';
+import { useAuthStore } from '../store/useAuthStore';
+import { NotificationsBell } from '../components/NotificationsBell';
+
+export function DashboardPage() {
+  const { user, logout } = useAuthStore();
+  const navigate = useNavigate();
+
+  const [workspaces, setWorkspaces] = useState<WorkspaceDTO[]>([]);
+  const [activeWsId, setActiveWsId] = useState<string | null>(null);
+  const [boards, setBoards] = useState<BoardDTO[]>([]);
+  const [members, setMembers] = useState<WorkspaceMemberDTO[]>([]);
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [showNewWs, setShowNewWs] = useState(false);
+  const [newWsName, setNewWsName] = useState('');
+  const [showNewBoard, setShowNewBoard] = useState(false);
+  const [newBoardTitle, setNewBoardTitle] = useState('');
+  const [newBoardTemplate, setNewBoardTemplate] = useState<TemplateId>('blank');
+  const [showMembers, setShowMembers] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteRole, setInviteRole] = useState<'editor' | 'commenter' | 'viewer'>('editor');
+
+  const activeWorkspace = workspaces.find((w) => w.id === activeWsId) ?? null;
+
+  const loadWorkspaces = async () => {
+    setLoading(true);
+    try {
+      const data = await apiFetch<{ workspaces: WorkspaceDTO[] }>('/api/workspaces');
+      setWorkspaces(data.workspaces);
+      if (data.workspaces.length > 0 && !activeWsId) {
+        setActiveWsId(data.workspaces[0].id);
+      }
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadWorkspaces();
+  }, []);
+
+  useEffect(() => {
+    if (!activeWsId) return;
+    void (async () => {
+      try {
+        const [b, m] = await Promise.all([
+          apiFetch<{ boards: BoardDTO[] }>(`/api/workspaces/${activeWsId}/boards`),
+          apiFetch<{ members: WorkspaceMemberDTO[] }>(`/api/workspaces/${activeWsId}/members`),
+        ]);
+        setBoards(b.boards);
+        setMembers(m.members);
+      } catch (err) {
+        setError((err as Error).message);
+      }
+    })();
+  }, [activeWsId]);
+
+  const handleCreateWorkspace = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newWsName.trim()) return;
+    try {
+      const data = await apiFetch<{ workspace: WorkspaceDTO }>('/api/workspaces', {
+        method: 'POST',
+        body: JSON.stringify({ name: newWsName.trim() }),
+      });
+      setWorkspaces((prev) => [data.workspace, ...prev]);
+      setActiveWsId(data.workspace.id);
+      setNewWsName('');
+      setShowNewWs(false);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  const handleCreateBoard = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeWsId || !newBoardTitle.trim()) return;
+    try {
+      const data = await apiFetch<{ board: BoardDTO }>(`/api/workspaces/${activeWsId}/boards`, {
+        method: 'POST',
+        body: JSON.stringify({
+          title: newBoardTitle.trim(),
+          templateId: newBoardTemplate,
+        }),
+      });
+      setShowNewBoard(false);
+      setNewBoardTitle('');
+      navigate(`/board/${data.board.id}`);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  const handleDeleteBoard = async (board: BoardDTO) => {
+    if (!window.confirm(`Delete "${board.title}"? This action cannot be undone.`)) return;
+    try {
+      await apiFetch(`/api/boards/${board.id}`, { method: 'DELETE' });
+      setBoards((prev) => prev.filter((b) => b.id !== board.id));
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  const handleInviteMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeWsId || !inviteEmail.trim()) return;
+    try {
+      await apiFetch(`/api/workspaces/${activeWsId}/members`, {
+        method: 'POST',
+        body: JSON.stringify({ email: inviteEmail.trim(), role: inviteRole }),
+      });
+      setInviteEmail('');
+      const m = await apiFetch<{ members: WorkspaceMemberDTO[] }>(
+        `/api/workspaces/${activeWsId}/members`
+      );
+      setMembers(m.members);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  const filteredBoards = boards.filter((b) =>
+    b.title.toLowerCase().includes(search.trim().toLowerCase())
+  );
+
+  return (
+    <div className="flex min-h-screen bg-[#F7F8FA]">
+      {/* Sidebar */}
+      <aside className="hidden w-64 flex-col border-r border-[#E3E7ED] bg-white md:flex">
+        <div className="flex items-center gap-2.5 border-b border-[#E3E7ED] px-5 py-4">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#5557D9] text-sm font-bold text-white">
+            M
+          </div>
+          <span className="text-base font-semibold text-[#20242C]">Mirro</span>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-3">
+          <div className="mb-2 flex items-center justify-between px-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-[#697386]">
+              Workspaces
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowNewWs(true)}
+              className="rounded p-1 text-[#697386] hover:bg-[#F3F4F6] hover:text-[#20242C]"
+              title="New workspace"
+              aria-label="New workspace"
+            >
+              <FolderPlus className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="space-y-1">
+            {workspaces.map((ws) => (
+              <button
+                key={ws.id}
+                type="button"
+                onClick={() => setActiveWsId(ws.id)}
+                className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition ${
+                  ws.id === activeWsId
+                    ? 'bg-[#EEF2FF] font-medium text-[#5557D9]'
+                    : 'text-[#20242C] hover:bg-[#F3F4F6]'
+                }`}
+              >
+                <span className="truncate">{ws.name}</span>
+                <span className="ml-2 text-[10px] capitalize text-[#697386]">{ws.role}</span>
+              </button>
+            ))}
+          </div>
+
+          {activeWorkspace && (
+            <div className="mt-6 border-t border-[#E3E7ED] pt-4">
+              <button
+                type="button"
+                onClick={() => setShowMembers(true)}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-[#20242C] hover:bg-[#F3F4F6]"
+              >
+                <Users className="h-4 w-4 text-[#697386]" />
+                Members ({members.length})
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="border-t border-[#E3E7ED] p-3">
+          <div className="flex items-center justify-between rounded-lg px-2 py-1.5">
+            <div className="min-w-0">
+              <div className="truncate text-sm font-medium text-[#20242C]">{user?.name}</div>
+              <div className="truncate text-xs text-[#697386]">{user?.email}</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void logout().then(() => navigate('/auth'))}
+              className="rounded-lg p-2 text-[#697386] hover:bg-[#F3F4F6] hover:text-[#C2413B]"
+              title="Sign out"
+              aria-label="Sign out"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main */}
+      <main className="flex-1 overflow-y-auto">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E3E7ED] bg-white px-6 py-4">
+          <div>
+            <h1 className="text-xl font-semibold text-[#20242C]">
+              {activeWorkspace?.name ?? 'Your Workspaces'}
+            </h1>
+            <p className="text-xs text-[#697386]">
+              {activeWorkspace?.description || 'Collaborate on shared infinite whiteboards.'}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="relative hidden sm:block">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search boards..."
+                className="w-56 rounded-lg border border-[#E3E7ED] bg-[#F7F8FA] py-2 pl-9 pr-3 text-sm focus:border-[#5557D9] focus:bg-white focus:outline-none"
+              />
+            </div>
+            <NotificationsBell />
+            <button
+              type="button"
+              onClick={() => setShowNewBoard(true)}
+              disabled={!activeWorkspace}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#5557D9] px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-[#4446C2] disabled:opacity-50"
+            >
+              <Plus className="h-4 w-4" />
+              Create board
+            </button>
+          </div>
+        </header>
+
+        <div className="p-6">
+          {error && (
+            <div className="mb-4 flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-[#C2413B]">
+              <span>{error}</span>
+              <button type="button" onClick={() => setError(null)}>
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+
+          {/* Quick templates row */}
+          <section className="mb-8">
+            <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-[#697386]">
+              Start from a template
+            </h2>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              {BOARD_TEMPLATES.map((tpl) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={() => {
+                    setNewBoardTemplate(tpl.id);
+                    setNewBoardTitle(tpl.id === 'blank' ? 'Untitled Board' : tpl.name);
+                    setShowNewBoard(true);
+                  }}
+                  className="rounded-xl border border-[#E3E7ED] bg-white p-4 text-left transition hover:border-[#5557D9] hover:shadow-sm"
+                >
+                  <div className="mb-2 inline-flex rounded-lg bg-[#EEF2FF] p-2 text-[#5557D9]">
+                    <Layers className="h-4 w-4" />
+                  </div>
+                  <div className="text-sm font-medium text-[#20242C]">{tpl.name}</div>
+                  <div className="mt-1 text-xs text-[#697386] line-clamp-2">{tpl.description}</div>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {/* Boards grid */}
+          <section>
+            <h2 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[#697386]">
+              <LayoutGrid className="h-3.5 w-3.5" />
+              Boards ({filteredBoards.length})
+            </h2>
+
+            {loading ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="h-36 animate-pulse rounded-xl bg-[#E3E7ED]/60" />
+                ))}
+              </div>
+            ) : filteredBoards.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[#CBD5E1] bg-white p-12 text-center">
+                <p className="text-sm font-medium text-[#20242C]">No boards yet</p>
+                <p className="mt-1 text-xs text-[#697386]">
+                  Create your first collaborative whiteboard or pick a starter template above.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowNewBoard(true)}
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#5557D9] px-4 py-2 text-sm font-medium text-white hover:bg-[#4446C2]"
+                >
+                  <Plus className="h-4 w-4" /> Create board
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {filteredBoards.map((board) => (
+                  <div
+                    key={board.id}
+                    className="group relative flex flex-col justify-between rounded-xl border border-[#E3E7ED] bg-white p-5 transition hover:border-[#5557D9] hover:shadow-md"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/board/${board.id}`)}
+                      className="text-left"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="text-base font-semibold text-[#20242C] group-hover:text-[#5557D9]">
+                          {board.title}
+                        </h3>
+                        <span className="rounded-full bg-[#F3F4F6] px-2 py-0.5 text-[10px] font-medium capitalize text-[#475569]">
+                          {board.role}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-[#697386]">
+                        {board.objectCount ?? 0} objects
+                      </p>
+                    </button>
+
+                    <div className="mt-6 flex items-center justify-between border-t border-[#F1F3F6] pt-3 text-[11px] text-[#697386]">
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="h-3 w-3" />
+                        {new Date(board.updatedAt).toLocaleDateString()}
+                      </span>
+                      {board.role === 'owner' && (
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteBoard(board)}
+                          className="rounded p-1 text-[#94A3B8] hover:bg-red-50 hover:text-[#C2413B]"
+                          title="Delete board"
+                          aria-label={`Delete ${board.title}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      </main>
+
+      {/* New workspace modal */}
+      {showNewWs && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <form
+            onSubmit={handleCreateWorkspace}
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+          >
+            <h3 className="text-base font-semibold text-[#20242C]">Create workspace</h3>
+            <input
+              autoFocus
+              required
+              value={newWsName}
+              onChange={(e) => setNewWsName(e.target.value)}
+              placeholder="Product Engineering"
+              className="mt-4 w-full rounded-lg border border-[#E3E7ED] px-3.5 py-2.5 text-sm focus:border-[#5557D9] focus:outline-none"
+            />
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowNewWs(false)}
+                className="rounded-lg border border-[#E3E7ED] px-4 py-2 text-sm text-[#20242C]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-lg bg-[#5557D9] px-4 py-2 text-sm font-medium text-white hover:bg-[#4446C2]"
+              >
+                Create
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* New board modal */}
+      {showNewBoard && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <form
+            onSubmit={handleCreateBoard}
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+          >
+            <h3 className="text-base font-semibold text-[#20242C]">Create new board</h3>
+            <label className="mt-4 block text-xs font-medium text-[#20242C]">Board title</label>
+            <input
+              autoFocus
+              required
+              value={newBoardTitle}
+              onChange={(e) => setNewBoardTitle(e.target.value)}
+              placeholder="Q1 Architecture Planning"
+              className="mt-1.5 w-full rounded-lg border border-[#E3E7ED] px-3.5 py-2.5 text-sm focus:border-[#5557D9] focus:outline-none"
+            />
+            <label className="mt-4 block text-xs font-medium text-[#20242C]">Template</label>
+            <select
+              value={newBoardTemplate}
+              onChange={(e) => setNewBoardTemplate(e.target.value as TemplateId)}
+              className="mt-1.5 w-full rounded-lg border border-[#E3E7ED] bg-white px-3 py-2.5 text-sm"
+            >
+              {BOARD_TEMPLATES.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowNewBoard(false)}
+                className="rounded-lg border border-[#E3E7ED] px-4 py-2 text-sm text-[#20242C]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-lg bg-[#5557D9] px-4 py-2 text-sm font-medium text-white hover:bg-[#4446C2]"
+              >
+                Create & open
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Workspace members modal */}
+      {showMembers && activeWorkspace && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold text-[#20242C]">
+                {activeWorkspace.name} — Members
+              </h3>
+              <button type="button" onClick={() => setShowMembers(false)}>
+                <X className="h-4 w-4 text-[#697386]" />
+              </button>
+            </div>
+
+            {activeWorkspace.role === 'owner' && (
+              <form onSubmit={handleInviteMember} className="mt-4 flex gap-2">
+                <input
+                  type="email"
+                  required
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  placeholder="Invite registered user email"
+                  className="flex-1 rounded-lg border border-[#E3E7ED] px-3 py-2 text-sm"
+                />
+                <select
+                  value={inviteRole}
+                  onChange={(e) =>
+                    setInviteRole(e.target.value as 'editor' | 'commenter' | 'viewer')
+                  }
+                  className="rounded-lg border border-[#E3E7ED] bg-white px-2.5 py-2 text-sm"
+                >
+                  <option value="editor">Editor</option>
+                  <option value="commenter">Commenter</option>
+                  <option value="viewer">Viewer</option>
+                </select>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[#5557D9] px-3.5 py-2 text-sm font-medium text-white"
+                >
+                  Add
+                </button>
+              </form>
+            )}
+
+            <div className="mt-4 max-h-64 divide-y divide-[#F1F3F6] overflow-y-auto rounded-xl border border-[#E3E7ED]">
+              {members.map((m) => (
+                <div key={m.userId} className="flex items-center justify-between px-3.5 py-2.5">
+                  <div>
+                    <div className="text-sm font-medium text-[#20242C]">{m.name}</div>
+                    <div className="text-xs text-[#697386]">{m.email}</div>
+                  </div>
+                  <span className="rounded-full bg-[#F3F4F6] px-2.5 py-0.5 text-xs font-medium capitalize text-[#475569]">
+                    {m.role}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
