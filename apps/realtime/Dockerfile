@@ -5,7 +5,7 @@ COPY pnpm-workspace.yaml package.json ./
 COPY packages/config/package.json ./packages/config/
 COPY packages/shared/package.json ./packages/shared/
 COPY apps/realtime/package.json ./apps/realtime/
-RUN pnpm install --filter @mirro/realtime... --frozen-lockfile=false
+RUN pnpm install --prod=false --filter @mirro/realtime... --frozen-lockfile=false
 COPY packages/config ./packages/config
 COPY packages/shared ./packages/shared
 COPY apps/realtime ./apps/realtime

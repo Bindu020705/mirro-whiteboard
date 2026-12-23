@@ -91,7 +91,7 @@ services:
   - type: web
     name: mirro-web
     runtime: static
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @mirro/shared build && pnpm --filter @mirro/web build
+    buildCommand: corepack enable && pnpm install --prod=false --frozen-lockfile && pnpm --filter @mirro/shared build && pnpm --filter @mirro/web build
     staticPublishPath: ./apps/web/dist
     routes:
       - type: rewrite
