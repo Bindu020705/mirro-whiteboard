@@ -22,9 +22,12 @@ export type CanvasTool =
   | 'connector'
   | 'frame';
 
+export type CanvasBgMode = 'dots' | 'plain' | 'grid' | 'small-grid';
+
 interface CanvasStageProps {
   objects: BoardObject[];
   tool: CanvasTool;
+  bgMode?: CanvasBgMode;
   canEdit: boolean;
   selectedIds: string[];
   participants: PresenceState[];
@@ -49,6 +52,7 @@ function getObjectCenter(obj: BoardObject) {
 export function CanvasStage({
   objects,
   tool,
+  bgMode = 'dots',
   canEdit,
   selectedIds,
   participants,
@@ -71,6 +75,9 @@ export function CanvasStage({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingValue, setEditingValue] = useState('');
   const [connectorSourceId, setConnectorSourceId] = useState<string | null>(null);
+  const [selectionBox, setSelectionBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const dragStartRef = useRef<{ x: number; y: number } | null>(null);
+  const didDragSelectRef = useRef(false);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -166,6 +173,10 @@ export function CanvasStage({
   };
 
   const handleStageClick = (e: Konva.KonvaEventObject<MouseEvent>) => {
+    if (didDragSelectRef.current) {
+      didDragSelectRef.current = false;
+      return;
+    }
     if (e.target !== e.target.getStage()) return;
 
     if (tool === 'select' || tool === 'hand' || !canEdit) {
@@ -324,10 +335,63 @@ export function CanvasStage({
 
   const remoteCursors = participants.filter((p) => p.userId !== localUserId && p.cursor);
 
+  const handleMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
+    if (tool !== 'select') return;
+    if (e.target !== e.target.getStage()) return;
+    const pointer = e.target.getStage()?.getPointerPosition();
+    if (!pointer) return;
+    const pt = toCanvasCoords(pointer);
+    dragStartRef.current = pt;
+    didDragSelectRef.current = false;
+    setSelectionBox({ x: pt.x, y: pt.y, w: 0, h: 0 });
+  };
+
+  const handleMouseUp = () => {
+    const start = dragStartRef.current;
+    dragStartRef.current = null;
+    if (!start || !selectionBox) {
+      setSelectionBox(null);
+      return;
+    }
+    const { x, y, w, h } = selectionBox;
+    setSelectionBox(null);
+    if (w < 6 && h < 6) return;
+
+    didDragSelectRef.current = true;
+    const hits = objects
+      .filter((obj) => {
+        if (obj.type === 'connector') {
+          const fromObj = obj.from?.objectId ? objectMap.get(obj.from.objectId) : undefined;
+          const toObj = obj.to?.objectId ? objectMap.get(obj.to.objectId) : undefined;
+          const fx = fromObj ? getObjectCenter(fromObj).x : (obj.from?.x ?? obj.x);
+          const fy = fromObj ? getObjectCenter(fromObj).y : (obj.from?.y ?? obj.y);
+          const tx = toObj ? getObjectCenter(toObj).x : (obj.to?.x ?? obj.x + obj.w);
+          const ty = toObj ? getObjectCenter(toObj).y : (obj.to?.y ?? obj.y + obj.h);
+          const cx = (fx + tx) / 2;
+          const cy = (fy + ty) / 2;
+          return cx >= x && cx <= x + w && cy >= y && cy <= y + h;
+        }
+        const right = obj.x + obj.w;
+        const bottom = obj.y + obj.h;
+        return right >= x && obj.x <= x + w && bottom >= y && obj.y <= y + h;
+      })
+      .map((o) => o.id);
+    onSelect(hits);
+  };
+
+  const bgClass =
+    bgMode === 'plain'
+      ? 'canvas-plain'
+      : bgMode === 'grid'
+        ? 'canvas-grid'
+        : bgMode === 'small-grid'
+          ? 'canvas-small-grid'
+          : 'canvas-dots';
+
   return (
     <div
       ref={containerRef}
-      className={`canvas-dots relative h-full w-full overflow-hidden ${
+      className={`${bgClass} relative h-full w-full overflow-hidden ${
         tool === 'hand'
           ? 'cursor-grab active:cursor-grabbing'
           : tool === 'select'
@@ -351,11 +415,30 @@ export function CanvasStage({
         }}
         onWheel={handleWheel}
         onClick={handleStageClick}
+        onMouseDown={handleMouseDown}
+        onMouseUp={handleMouseUp}
         onMouseMove={(e) => {
           const pointer = e.target.getStage()?.getPointerPosition();
-          if (pointer) onCursorMove(toCanvasCoords(pointer));
+          if (!pointer) return;
+          const pt = toCanvasCoords(pointer);
+          onCursorMove(pt);
+          if (dragStartRef.current) {
+            const s = dragStartRef.current;
+            setSelectionBox({
+              x: Math.min(s.x, pt.x),
+              y: Math.min(s.y, pt.y),
+              w: Math.abs(pt.x - s.x),
+              h: Math.abs(pt.y - s.y),
+            });
+          }
         }}
-        onMouseLeave={() => onCursorMove(null)}
+        onMouseLeave={() => {
+          onCursorMove(null);
+          if (dragStartRef.current) {
+            dragStartRef.current = null;
+            setSelectionBox(null);
+          }
+        }}
       >
         <Layer>
           {/* Frames first */}
@@ -595,6 +678,21 @@ export function CanvasStage({
               return newBox;
             }}
           />
+
+          {/* Drag-to-select marquee box */}
+          {selectionBox && (selectionBox.w > 2 || selectionBox.h > 2) && (
+            <Rect
+              x={selectionBox.x}
+              y={selectionBox.y}
+              width={selectionBox.w}
+              height={selectionBox.h}
+              fill="rgba(91, 77, 255, 0.12)"
+              stroke="#5B4DFF"
+              strokeWidth={1.5 / scale}
+              dash={[6 / scale, 4 / scale]}
+              listening={false}
+            />
+          )}
         </Layer>
       </Stage>
 

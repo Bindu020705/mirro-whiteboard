@@ -27,6 +27,29 @@ body,
   background-size: 24px 24px;
 }
 
+.canvas-plain {
+  background-color: #ffffff;
+  background-image: none;
+}
+
+.canvas-grid {
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(to right, #eef1f6 1px, transparent 1px),
+    linear-gradient(to bottom, #eef1f6 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.canvas-small-grid {
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(to right, #f1f3f8 1px, transparent 1px),
+    linear-gradient(to bottom, #f1f3f8 1px, transparent 1px),
+    linear-gradient(to right, #e2e6f0 1px, transparent 1px),
+    linear-gradient(to bottom, #e2e6f0 1px, transparent 1px);
+  background-size: 12px 12px, 12px 12px, 60px 60px, 60px 60px;
+}
+
 @keyframes mirro-float-slow {
   0%, 100% { transform: translateY(0px); }
   50% { transform: translateY(-7px); }

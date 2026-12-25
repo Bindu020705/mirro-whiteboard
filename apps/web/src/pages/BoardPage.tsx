@@ -48,7 +48,7 @@ import { apiFetch } from '../lib/api';
 import { exportObjectsAsSVG, exportStageAsPDF, exportStageAsPNG } from '../lib/export';
 import { useAuthStore } from '../store/useAuthStore';
 import { useBoardCollab, type SyncStatus } from '../hooks/useBoardCollab';
-import { CanvasStage, type CanvasTool } from '../components/CanvasStage';
+import { CanvasStage, type CanvasBgMode, type CanvasTool } from '../components/CanvasStage';
 import { ShareModal } from '../components/ShareModal';
 import { ToolsDrawer, buildTeamPack } from '../components/ToolsDrawer';
 
@@ -117,6 +117,17 @@ export function BoardPage() {
   const [showExport, setShowExport] = useState(false);
   const [showBoardMenu, setShowBoardMenu] = useState(false);
   const [showToolsDrawer, setShowToolsDrawer] = useState(false);
+  const [bgMode, setBgMode] = useState<CanvasBgMode>(() => {
+    try {
+      const saved = localStorage.getItem('mirro_canvas_bg_v1');
+      if (saved === 'plain' || saved === 'dots' || saved === 'grid' || saved === 'small-grid') {
+        return saved;
+      }
+    } catch {
+      // ignore
+    }
+    return 'dots';
+  });
   const aiPollTimersRef = useRef<number[]>([]);
 
   // Comments
@@ -573,6 +584,40 @@ export function BoardPage() {
                     <ArrowLeft className="h-3.5 w-3.5" />
                     Back to dashboard
                   </button>
+                  <div className="my-1 h-px bg-[#EEF0F6]" />
+                  <div className="px-3 pb-1 pt-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#697386]">
+                    Board background
+                  </div>
+                  <div className="grid grid-cols-2 gap-1 px-1.5 pb-1">
+                    {(
+                      [
+                        { id: 'dots', label: 'Dots' },
+                        { id: 'plain', label: 'Plain' },
+                        { id: 'grid', label: 'Grid' },
+                        { id: 'small-grid', label: 'Small grid' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setBgMode(opt.id);
+                          try {
+                            localStorage.setItem('mirro_canvas_bg_v1', opt.id);
+                          } catch {
+                            // ignore
+                          }
+                        }}
+                        className={`rounded-lg border px-2 py-1.5 text-[11px] font-medium transition ${
+                          bgMode === opt.id
+                            ? 'border-[#5B4DFF] bg-[#EEF2FF] text-[#5B4DFF]'
+                            : 'border-[#E6E8F2] bg-white text-[#475569] hover:bg-[#F4F3FF]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </>
             )}
@@ -773,7 +818,7 @@ export function BoardPage() {
 
         {/* Contextual Selection Toolbar */}
         {canEdit && selectedObjects.length > 0 && (
-          <div className="absolute left-1/2 top-20 z-20 flex -translate-x-1/2 items-center gap-2 rounded-2xl border border-[#DDD8FF] bg-white/95 px-3 py-1.5 shadow-lg shadow-indigo-900/5 backdrop-blur-md">
+          <div className="absolute left-1/2 top-28 z-20 flex max-w-[94vw] -translate-x-1/2 items-center gap-1.5 overflow-x-auto rounded-2xl border border-[#DDD8FF] bg-white/95 px-3 py-1.5 shadow-lg shadow-indigo-900/5 backdrop-blur-md sm:top-20 sm:gap-2">
             <span className="text-xs font-medium text-[#697386]">
               {selectedObjects.length} selected
             </span>
@@ -815,10 +860,11 @@ export function BoardPage() {
                 collab.deleteObjects(selectedIds);
                 setSelectedIds([]);
               }}
-              className="rounded p-1 text-[#C2413B] hover:bg-red-50"
-              title="Delete"
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-red-50 px-2 py-1 text-xs font-medium text-[#C2413B] hover:bg-red-100"
+              title="Delete selected (Delete / Backspace)"
             >
-              <Trash2 className="h-4 w-4" />
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Delete</span>
             </button>
           </div>
         )}
@@ -828,6 +874,7 @@ export function BoardPage() {
           <CanvasStage
             objects={collab.objects}
             tool={tool}
+            bgMode={bgMode}
             canEdit={canEdit}
             selectedIds={selectedIds}
             participants={collab.participants}
@@ -902,9 +949,14 @@ export function BoardPage() {
           </button>
         </div>
 
-        {/* Right Side Panel */}
+        {/* Right Side Panel (slide-over drawer on mobile, docked sidebar on desktop) */}
         {panelTab && (
-          <aside className="z-20 flex w-80 shrink-0 flex-col border-l border-[#E3E7ED] bg-white pt-16 shadow-sm">
+          <>
+            <div
+              className="fixed inset-0 z-30 bg-black/25 sm:hidden"
+              onClick={() => setPanelTab(null)}
+            />
+            <aside className="fixed inset-y-0 right-0 z-40 flex w-full max-w-[340px] shrink-0 flex-col border-l border-[#E3E7ED] bg-white pt-2 shadow-2xl sm:static sm:z-20 sm:w-80 sm:max-w-none sm:pt-16 sm:shadow-sm">
             <div className="flex items-center justify-between border-b border-[#E3E7ED] px-4 py-3">
               <h2 className="text-sm font-semibold text-[#20242C]">
                 {panelTab === 'ai'
@@ -1219,6 +1271,7 @@ export function BoardPage() {
               )}
             </div>
           </aside>
+          </>
         )}
       </div>
 
