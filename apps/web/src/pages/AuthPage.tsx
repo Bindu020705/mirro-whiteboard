@@ -479,7 +479,7 @@ export function AuthPage() {
         </section>
 
         {/* Center Interactive Floating Whiteboard Preview */}
-        <section className="relative order-3 flex min-h-[340px] items-center justify-center py-8 sm:min-h-[410px] lg:order-2 lg:min-h-[430px] lg:py-0">
+        <section className="relative order-2 flex min-h-[340px] items-center justify-center py-8 sm:min-h-[410px] lg:order-2 lg:min-h-[430px] lg:py-0">
           {/* Floating AI Summary Card */}
           <div
             className={`animate-mirro-float absolute -top-1 right-0 z-20 w-44 rounded-2xl border p-2.5 shadow-xl backdrop-blur-xl sm:-top-2 sm:right-2 sm:w-52 sm:p-3 ${
@@ -638,7 +638,7 @@ export function AuthPage() {
         </section>
 
         {/* Right Glassmorphic Auth Card */}
-        <section className="order-2 w-full lg:order-3">
+        <section className="order-3 w-full lg:order-3">
           <div
             className={`mx-auto w-full max-w-[380px] rounded-3xl border p-7 shadow-2xl shadow-indigo-900/15 backdrop-blur-xl ${
               dark
