@@ -985,7 +985,7 @@ export function AuthPage() {
               }`}
             />
 
-            {/* Modal top nav */}
+            {/* Modal top nav (shows only the selected section, not combined tabs) */}
             <div
               className={`relative z-10 flex flex-wrap items-center justify-between gap-3 border-b pb-4 ${
                 dark ? 'border-white/10' : 'border-indigo-900/10'
@@ -1002,31 +1002,15 @@ export function AuthPage() {
                 >
                   Mirro
                 </span>
-              </div>
-
-              <div
-                className={`flex items-center gap-1 rounded-full border p-1 ${
-                  dark
-                    ? 'border-white/10 bg-white/[0.04]'
-                    : 'border-white/80 bg-white/60 shadow-sm backdrop-blur-md'
-                }`}
-              >
-                {(['features', 'templates', 'about'] as const).map((tab) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    onClick={() => setInfoTab(tab)}
-                    className={`rounded-full px-3.5 py-1 text-xs font-medium capitalize transition ${
-                      infoTab === tab
-                        ? 'bg-gradient-to-r from-[#5B4DFF] to-[#7C5BFF] text-white shadow-sm shadow-indigo-500/35'
-                        : dark
-                          ? 'text-slate-400 hover:text-white'
-                          : 'text-[#4B506B] hover:text-[#17182B]'
-                    }`}
-                  >
-                    {tab}
-                  </button>
-                ))}
+                <span
+                  className={`ml-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${
+                    dark
+                      ? 'bg-violet-500/15 text-violet-200'
+                      : 'bg-white/75 text-[#5B4DFF] shadow-sm'
+                  }`}
+                >
+                  {infoTab}
+                </span>
               </div>
 
               <div className="flex items-center gap-2">
