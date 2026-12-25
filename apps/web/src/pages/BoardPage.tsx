@@ -5,10 +5,6 @@ import {
   ArrowLeft,
   MousePointer2,
   Hand,
-  StickyNote,
-  Square,
-  Circle,
-  Type,
   ArrowRight,
   Frame,
   Undo2,
@@ -429,10 +425,6 @@ export function BoardPage() {
   const tools: Array<{ id: CanvasTool; label: string; icon: React.ReactNode; editable?: boolean }> = [
     { id: 'select', label: 'Select (V)', icon: <MousePointer2 className="h-4 w-4" /> },
     { id: 'hand', label: 'Hand / Pan (H)', icon: <Hand className="h-4 w-4" /> },
-    { id: 'sticky', label: 'Sticky note (N)', icon: <StickyNote className="h-4 w-4" />, editable: true },
-    { id: 'rect', label: 'Rectangle', icon: <Square className="h-4 w-4" />, editable: true },
-    { id: 'ellipse', label: 'Ellipse', icon: <Circle className="h-4 w-4" />, editable: true },
-    { id: 'text', label: 'Text', icon: <Type className="h-4 w-4" />, editable: true },
     { id: 'connector', label: 'Connector', icon: <ArrowRight className="h-4 w-4" />, editable: true },
     { id: 'frame', label: 'Frame', icon: <Frame className="h-4 w-4" />, editable: true },
   ];
