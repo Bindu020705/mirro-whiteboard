@@ -30,6 +30,9 @@ import {
   Plus,
   MoreVertical,
   CheckSquare,
+  Lock,
+  Unlock,
+  Check,
 } from 'lucide-react';
 import {
   canEditBoard,
@@ -118,6 +121,8 @@ export function BoardPage() {
   const [showExport, setShowExport] = useState(false);
   const [showBoardMenu, setShowBoardMenu] = useState(false);
   const [showToolsDrawer, setShowToolsDrawer] = useState(false);
+  const [viewOnlyLock, setViewOnlyLock] = useState(false);
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [bgMode, setBgMode] = useState<CanvasBgMode>(() => {
     try {
       const saved = localStorage.getItem('mirro_canvas_bg_v1');
@@ -216,7 +221,7 @@ export function BoardPage() {
     },
   });
 
-  const canEdit = canEditBoard(role);
+  const canEdit = canEditBoard(role) && !viewOnlyLock;
   const canComment = canCommentOnBoard(role);
   const canManage = canManageBoard(role);
   const canRestore = hasPermission(role, 'board:restore_version');
@@ -244,6 +249,10 @@ export function BoardPage() {
       } else if (e.key === 'Escape') {
         setTool('select');
         setSelectedIds([]);
+        setPanelTab(null);
+        setShowToolsDrawer(false);
+        setShowBoardMenu(false);
+        setShowExport(false);
       } else if (e.key.toLowerCase() === 'v') {
         setTool('select');
       } else if (e.key.toLowerCase() === 'h') {
@@ -363,15 +372,23 @@ export function BoardPage() {
     }
   };
 
-  const handleCreateVersion = async () => {
+  const handleCreateVersion = async (customLabel?: string) => {
+    setSaveState('saving');
     try {
+      const label =
+        customLabel?.trim() ||
+        versionLabel.trim() ||
+        `Saved ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
       const data = await apiFetch<{ version: BoardVersionDTO }>(`/api/boards/${boardId}/versions`, {
         method: 'POST',
-        body: JSON.stringify({ label: versionLabel.trim() || `Snapshot ${new Date().toLocaleTimeString()}` }),
+        body: JSON.stringify({ label }),
       });
       setVersions((prev) => [data.version, ...prev]);
       setVersionLabel('');
+      setSaveState('saved');
+      setTimeout(() => setSaveState('idle'), 2000);
     } catch (err) {
+      setSaveState('idle');
       alert((err as Error).message);
     }
   };
@@ -572,8 +589,31 @@ export function BoardPage() {
                     className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs text-[#3B3F5E] hover:bg-[#F4F3FF]"
                   >
                     <Save className="h-3.5 w-3.5" />
-                    Save version checkpoint
+                    Save checkpoint (no label needed)
                   </button>
+                  {canEditBoard(role) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setViewOnlyLock((v) => !v);
+                        setSelectedIds([]);
+                        setTool('select');
+                        setShowBoardMenu(false);
+                      }}
+                      className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium ${
+                        viewOnlyLock
+                          ? 'bg-amber-50 text-amber-800'
+                          : 'text-[#3B3F5E] hover:bg-[#F4F3FF]'
+                      }`}
+                    >
+                      {viewOnlyLock ? (
+                        <Unlock className="h-3.5 w-3.5" />
+                      ) : (
+                        <Lock className="h-3.5 w-3.5" />
+                      )}
+                      {viewOnlyLock ? 'Unlock editing' : 'Lock (No changes)'}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -651,6 +691,46 @@ export function BoardPage() {
               </div>
             )}
           </div>
+
+          {/* Quick Save Checkpoint & Read-Only Lock Indicator */}
+          {canEditBoard(role) && (
+            <button
+              type="button"
+              onClick={() => {
+                void handleCreateVersion();
+              }}
+              disabled={saveState === 'saving'}
+              title="Save a board checkpoint (works with or without a name)"
+              className={`inline-flex h-8 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition ${
+                saveState === 'saved'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                  : 'border-[#E6E8F2] bg-white text-[#20242C] hover:bg-[#F4F3FF]'
+              }`}
+            >
+              {saveState === 'saved' ? (
+                <Check className="h-3.5 w-3.5" />
+              ) : saveState === 'saving' ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Save className="h-3.5 w-3.5" />
+              )}
+              <span className="hidden sm:inline">
+                {saveState === 'saved' ? 'Saved' : 'Save'}
+              </span>
+            </button>
+          )}
+
+          {viewOnlyLock && (
+            <button
+              type="button"
+              onClick={() => setViewOnlyLock(false)}
+              title="Board is locked (no changes) — click to unlock"
+              className="inline-flex h-8 items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-2.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+            >
+              <Lock className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Locked</span>
+            </button>
+          )}
 
           {/* Reactions, Laser Pointer, Timer & Note */}
           <CollabToolsButton boardId={boardId} />
@@ -798,7 +878,13 @@ export function BoardPage() {
         </aside>
 
         {showToolsDrawer && (
-          <ToolsDrawer
+          <>
+            <div
+              className="fixed inset-0 z-20"
+              onClick={() => setShowToolsDrawer(false)}
+              aria-hidden="true"
+            />
+            <ToolsDrawer
             canEdit={canEdit}
             activeTool={tool}
             onSelectTool={setTool}
@@ -818,6 +904,7 @@ export function BoardPage() {
             }}
             onClose={() => setShowToolsDrawer(false)}
           />
+          </>
         )}
 
         {/* Contextual Selection Toolbar */}
@@ -953,12 +1040,13 @@ export function BoardPage() {
           </button>
         </div>
 
-        {/* Right Floating Side Panel (always visible on both desktop & mobile — never clipped!) */}
+        {/* Right Floating Side Panel (click anywhere outside on screen to close) */}
         {panelTab && (
           <>
             <div
-              className="fixed inset-0 z-30 bg-black/20 sm:hidden"
+              className="fixed inset-0 z-30 bg-black/15 sm:bg-transparent"
               onClick={() => setPanelTab(null)}
+              aria-hidden="true"
             />
             <aside className="fixed bottom-3 right-3 top-28 z-40 flex w-[calc(100vw-24px)] max-w-[340px] flex-col overflow-hidden rounded-2xl border border-[#DDD8FF] bg-white/98 shadow-2xl shadow-indigo-900/15 backdrop-blur-md sm:bottom-4 sm:right-4 sm:top-[72px] sm:w-80">
             <div className="flex items-center justify-between border-b border-[#E3E7ED] px-4 py-3">
