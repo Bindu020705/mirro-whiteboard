@@ -325,6 +325,29 @@ export function AuthPage() {
         </div>
       </header>
 
+      {/* Mobile Navigation Strip (Features / Templates / About) */}
+      <nav
+        aria-label="Mobile navigation"
+        className="relative z-20 mx-auto flex max-w-[1380px] items-center gap-2 px-5 pb-3 md:hidden"
+      >
+        {(['features', 'templates', 'about'] as const).map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            onClick={() => setInfoTab((curr) => (curr === tab ? null : tab))}
+            className={`flex-1 rounded-full border px-3 py-1.5 text-xs font-semibold capitalize backdrop-blur-md transition ${
+              infoTab === tab
+                ? 'border-transparent bg-gradient-to-r from-[#5B4DFF] to-[#7C5BFF] text-white shadow-sm shadow-indigo-500/30'
+                : dark
+                  ? 'border-white/15 bg-white/10 text-slate-200 hover:bg-white/20'
+                  : 'border-white/80 bg-white/65 text-[#2B2E48] shadow-sm hover:bg-white'
+            }`}
+          >
+            {tab}
+          </button>
+        ))}
+      </nav>
+
       {/* Main Hero + Preview + Auth Grid */}
       <main className="relative z-10 mx-auto grid max-w-[1380px] grid-cols-1 items-center gap-8 px-5 pb-12 pt-2 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_380px] lg:gap-6 lg:pt-6 xl:gap-10">
         {/* Left Hero Column */}
