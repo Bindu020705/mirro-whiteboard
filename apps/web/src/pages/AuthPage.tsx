@@ -951,37 +951,66 @@ export function AuthPage() {
         </div>
       </footer>
 
-      {/* Interactive Dark-Violet Showcase Modal (Features / Templates / About) */}
+      {/* Interactive Showcase Modal (Features / Templates / About) */}
       {infoTab && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#06040D]/75 p-3 backdrop-blur-md sm:p-6"
+          className={`fixed inset-0 z-50 flex items-center justify-center p-3 backdrop-blur-md sm:p-6 ${
+            dark ? 'bg-[#06040D]/75' : 'bg-[#2E2A5A]/30'
+          }`}
           onClick={() => setInfoTab(null)}
         >
           <div
-            className="relative max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-3xl border border-violet-500/25 bg-[#090714] px-5 pb-8 pt-4 text-white shadow-[0_0_80px_rgba(124,58,237,0.35)] sm:px-10 sm:pb-10"
+            className={`relative max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-3xl border px-5 pb-8 pt-4 sm:px-10 sm:pb-10 ${
+              dark
+                ? 'border-violet-500/25 bg-[#090714] text-white shadow-[0_0_80px_rgba(124,58,237,0.35)]'
+                : 'border-white/90 bg-gradient-to-br from-[#F7F6FF] via-[#ECE9FF] to-[#DFDAFF] text-[#17182B] shadow-[0_24px_80px_rgba(79,70,229,0.22)]'
+            }`}
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Ambient violet glow + subtle grid */}
+            {/* Ambient glow + subtle grid */}
             <div
-              className="pointer-events-none absolute inset-0 rounded-3xl opacity-30"
+              className={`pointer-events-none absolute inset-0 rounded-3xl ${
+                dark ? 'opacity-30' : 'opacity-45'
+              }`}
               style={{
-                backgroundImage:
-                  'linear-gradient(rgba(139,92,246,0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(139,92,246,0.12) 1px, transparent 1px)',
+                backgroundImage: dark
+                  ? 'linear-gradient(rgba(139,92,246,0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(139,92,246,0.12) 1px, transparent 1px)'
+                  : 'linear-gradient(rgba(99,102,241,0.10) 1px, transparent 1px), linear-gradient(90deg, rgba(99,102,241,0.10) 1px, transparent 1px)',
                 backgroundSize: '42px 42px',
               }}
             />
-            <div className="pointer-events-none absolute -top-24 left-1/2 h-72 w-[520px] -translate-x-1/2 rounded-full bg-violet-600/30 blur-3xl" />
+            <div
+              className={`pointer-events-none absolute -top-24 left-1/2 h-72 w-[520px] -translate-x-1/2 rounded-full blur-3xl ${
+                dark ? 'bg-violet-600/30' : 'bg-white/80'
+              }`}
+            />
 
             {/* Modal top nav */}
-            <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+            <div
+              className={`relative z-10 flex flex-wrap items-center justify-between gap-3 border-b pb-4 ${
+                dark ? 'border-white/10' : 'border-indigo-900/10'
+              }`}
+            >
               <div className="flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#7C5BFF] to-[#4E46E5] text-sm font-extrabold text-white shadow-lg shadow-violet-600/40">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#6C5BFF] to-[#4E46E5] text-sm font-extrabold text-white shadow-lg shadow-indigo-500/30">
                   M
                 </div>
-                <span className="text-sm font-bold tracking-tight text-white">Mirro</span>
+                <span
+                  className={`text-sm font-bold tracking-tight ${
+                    dark ? 'text-white' : 'text-[#17182B]'
+                  }`}
+                >
+                  Mirro
+                </span>
               </div>
 
-              <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] p-1">
+              <div
+                className={`flex items-center gap-1 rounded-full border p-1 ${
+                  dark
+                    ? 'border-white/10 bg-white/[0.04]'
+                    : 'border-white/80 bg-white/60 shadow-sm backdrop-blur-md'
+                }`}
+              >
                 {(['features', 'templates', 'about'] as const).map((tab) => (
                   <button
                     key={tab}
@@ -989,8 +1018,10 @@ export function AuthPage() {
                     onClick={() => setInfoTab(tab)}
                     className={`rounded-full px-3.5 py-1 text-xs font-medium capitalize transition ${
                       infoTab === tab
-                        ? 'bg-violet-600/90 text-white shadow-sm shadow-violet-500/40'
-                        : 'text-slate-400 hover:text-white'
+                        ? 'bg-gradient-to-r from-[#5B4DFF] to-[#7C5BFF] text-white shadow-sm shadow-indigo-500/35'
+                        : dark
+                          ? 'text-slate-400 hover:text-white'
+                          : 'text-[#4B506B] hover:text-[#17182B]'
                     }`}
                   >
                     {tab}
@@ -1005,7 +1036,7 @@ export function AuthPage() {
                     setInfoTab(null);
                     switchToRegister();
                   }}
-                  className="hidden rounded-full bg-gradient-to-r from-[#6D4AFF] to-[#8B5CF6] px-4 py-1.5 text-xs font-semibold text-white shadow-lg shadow-violet-600/35 transition hover:brightness-110 sm:inline-flex"
+                  className="hidden rounded-full bg-gradient-to-r from-[#5B4DFF] to-[#7C5BFF] px-4 py-1.5 text-xs font-semibold text-white shadow-lg shadow-indigo-500/30 transition hover:brightness-105 sm:inline-flex"
                 >
                   Try for free
                 </button>
@@ -1013,7 +1044,11 @@ export function AuthPage() {
                   type="button"
                   onClick={() => setInfoTab(null)}
                   aria-label="Close"
-                  className="rounded-full border border-white/10 bg-white/[0.05] p-1.5 text-slate-300 transition hover:bg-white/15 hover:text-white"
+                  className={`rounded-full border p-1.5 transition ${
+                    dark
+                      ? 'border-white/10 bg-white/[0.05] text-slate-300 hover:bg-white/15 hover:text-white'
+                      : 'border-white/80 bg-white/70 text-[#4B506B] hover:bg-white hover:text-[#17182B]'
+                  }`}
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1022,13 +1057,27 @@ export function AuthPage() {
 
             {/* Centered heading */}
             <div className="relative z-10 mx-auto mt-8 max-w-2xl text-center">
-              <span className="inline-flex items-center rounded-full border border-violet-400/25 bg-violet-500/10 px-3.5 py-1 text-[11px] font-medium text-violet-200">
+              <span
+                className={`inline-flex items-center rounded-full border px-3.5 py-1 text-[11px] font-semibold ${
+                  dark
+                    ? 'border-violet-400/25 bg-violet-500/10 text-violet-200'
+                    : 'border-white/90 bg-white/75 text-[#5B4DFF] shadow-sm'
+                }`}
+              >
                 {INFO_CONTENT[infoTab].eyebrow}
               </span>
-              <h3 className="mt-4 text-3xl font-bold tracking-tight text-white sm:text-4xl">
+              <h3
+                className={`mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl ${
+                  dark ? 'text-white' : 'text-[#17182B]'
+                }`}
+              >
                 {INFO_CONTENT[infoTab].title}
               </h3>
-              <p className="mx-auto mt-3 max-w-xl text-xs leading-relaxed text-slate-400 sm:text-sm">
+              <p
+                className={`mx-auto mt-3 max-w-xl text-xs leading-relaxed sm:text-sm ${
+                  dark ? 'text-slate-400' : 'text-[#4B506B]'
+                }`}
+              >
                 {INFO_CONTENT[infoTab].subtitle}
               </p>
             </div>
@@ -1044,13 +1093,35 @@ export function AuthPage() {
                 return (
                   <div
                     key={item.title}
-                    className="group flex flex-col items-center rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-6 text-center backdrop-blur-sm transition duration-300 hover:border-violet-400/45 hover:bg-violet-500/[0.08] hover:shadow-[0_0_28px_rgba(139,92,246,0.18)]"
+                    className={`group flex flex-col items-center rounded-2xl border px-5 py-6 text-center backdrop-blur-md transition duration-300 ${
+                      dark
+                        ? 'border-white/10 bg-white/[0.03] hover:border-violet-400/45 hover:bg-violet-500/[0.08] hover:shadow-[0_0_28px_rgba(139,92,246,0.18)]'
+                        : 'border-white/90 bg-white/75 shadow-sm hover:-translate-y-0.5 hover:border-[#6C5BFF]/40 hover:bg-white hover:shadow-[0_14px_34px_rgba(93,77,255,0.15)]'
+                    }`}
                   >
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-violet-400/30 bg-gradient-to-br from-violet-600/35 to-indigo-600/20 text-violet-300 shadow-[0_0_20px_rgba(139,92,246,0.35)] transition group-hover:scale-105 group-hover:text-white">
+                    <div
+                      className={`flex h-11 w-11 items-center justify-center rounded-xl border transition group-hover:scale-105 ${
+                        dark
+                          ? 'border-violet-400/30 bg-gradient-to-br from-violet-600/35 to-indigo-600/20 text-violet-300 shadow-[0_0_20px_rgba(139,92,246,0.35)] group-hover:text-white'
+                          : 'border-[#DDD8FF] bg-gradient-to-br from-[#EFECEB]/40 via-[#ECE9FF] to-[#DFD9FF] text-[#5B4DFF] shadow-[0_6px_18px_rgba(93,77,255,0.18)] group-hover:bg-gradient-to-br group-hover:from-[#5B4DFF] group-hover:to-[#7C5BFF] group-hover:text-white'
+                      }`}
+                    >
                       <Icon className="h-5 w-5" />
                     </div>
-                    <div className="mt-4 text-sm font-semibold text-white">{item.title}</div>
-                    <div className="mt-2 text-xs leading-relaxed text-slate-400">{item.desc}</div>
+                    <div
+                      className={`mt-4 text-sm font-bold ${
+                        dark ? 'text-white' : 'text-[#1B1E32]'
+                      }`}
+                    >
+                      {item.title}
+                    </div>
+                    <div
+                      className={`mt-2 text-xs leading-relaxed ${
+                        dark ? 'text-slate-400' : 'text-[#555A7A]'
+                      }`}
+                    >
+                      {item.desc}
+                    </div>
                   </div>
                 );
               })}
