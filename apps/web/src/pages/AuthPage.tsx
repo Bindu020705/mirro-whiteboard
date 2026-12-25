@@ -35,6 +35,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
+import { CursorShimmer } from '../components/CursorShimmer';
 
 type InfoTab = 'features' | 'templates' | 'about' | null;
 
@@ -199,6 +200,7 @@ export function AuthPage() {
           : 'bg-gradient-to-br from-[#F4F3FF] via-[#E3E1FF] to-[#C8C3FF] text-[#17182B]'
       }`}
     >
+      <CursorShimmer dark={dark} />
       {/* Decorative glowing orbs & wave layers */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <div
