@@ -201,22 +201,31 @@ export function AuthPage() {
       }`}
     >
       <CursorShimmer dark={dark} />
-      {/* Decorative glowing orbs & wave layers */}
+      {/* Decorative glowing orbs (pure radial gradients — zero expensive blur-3xl repaints) */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <div
-          className={`absolute -left-24 -top-24 h-96 w-96 rounded-full blur-3xl ${
-            dark ? 'bg-indigo-600/25' : 'bg-white/70'
-          }`}
+          className="absolute -left-24 -top-24 h-[420px] w-[420px] rounded-full"
+          style={{
+            background: dark
+              ? 'radial-gradient(circle, rgba(79,70,229,0.28) 0%, transparent 70%)'
+              : 'radial-gradient(circle, rgba(255,255,255,0.75) 0%, transparent 70%)',
+          }}
         />
         <div
-          className={`absolute left-1/3 top-1/4 h-[520px] w-[520px] -translate-x-1/2 rounded-full blur-3xl ${
-            dark ? 'bg-violet-600/25' : 'bg-[#6F5BFF]/30'
-          }`}
+          className="absolute left-1/3 top-1/4 h-[560px] w-[560px] -translate-x-1/2 rounded-full"
+          style={{
+            background: dark
+              ? 'radial-gradient(circle, rgba(124,58,237,0.28) 0%, transparent 70%)'
+              : 'radial-gradient(circle, rgba(111,91,255,0.3) 0%, transparent 70%)',
+          }}
         />
         <div
-          className={`absolute -bottom-24 right-0 h-[480px] w-[480px] rounded-full blur-3xl ${
-            dark ? 'bg-blue-600/20' : 'bg-[#8170FF]/35'
-          }`}
+          className="absolute -bottom-24 right-0 h-[520px] w-[520px] rounded-full"
+          style={{
+            background: dark
+              ? 'radial-gradient(circle, rgba(37,99,235,0.22) 0%, transparent 70%)'
+              : 'radial-gradient(circle, rgba(129,112,255,0.32) 0%, transparent 70%)',
+          }}
         />
         {/* Subtle dot accent */}
         <div

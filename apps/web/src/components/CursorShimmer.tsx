@@ -1,20 +1,18 @@
 import { useEffect, useRef } from 'react';
 
 interface CursorShimmerProps {
-  /** When true (moonlight/dark mode), renders silver shimmer; when false (morning/light mode), renders gold shimmer. */
+  /** When true (moonlight/dark mode), renders silver shimmer; when false (daylight/light mode), renders dark purple shimmer. */
   dark: boolean;
 }
 
 /**
- * Lightweight, 60fps pointer-following shimmer dot & soft glow trail.
- * - Morning (light) mode: warm gold shimmer
- * - Moonlight (dark) mode: crisp silver shimmer
- * Hidden on touch devices and respects prefers-reduced-motion.
+ * Ultra-lightweight, GPU-composited pointer-following shimmer dot & soft radial halo.
+ * Zero DOM churn and zero CSS filter:blur() repaints for silky 60fps performance.
+ * Automatically hides over the Sign-in/Sign-up card and all input elements.
  */
 export function CursorShimmer({ dark }: CursorShimmerProps) {
   const dotRef = useRef<HTMLDivElement>(null);
   const haloRef = useRef<HTMLDivElement>(null);
-  const trailRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -29,28 +27,31 @@ export function CursorShimmer({ dark }: CursorShimmerProps) {
     let hoveringInteractive = false;
     let rafId = 0;
 
-    const sparkleContainer = trailRef.current;
-    let lastSparkle = 0;
+    const setHidden = () => {
+      visible = false;
+      if (dotRef.current) dotRef.current.style.opacity = '0';
+      if (haloRef.current) haloRef.current.style.opacity = '0';
+    };
 
-    const spawnSparkle = (x: number, y: number) => {
-      if (!sparkleContainer) return;
-      const now = performance.now();
-      if (now - lastSparkle < 55) return;
-      lastSparkle = now;
+    const tick = () => {
+      rafId = 0;
+      if (!visible) return;
+      const dx = mouseX - haloX;
+      const dy = mouseY - haloY;
+      haloX += dx * 0.22;
+      haloY += dy * 0.22;
+      if (haloRef.current) {
+        const scale = hoveringInteractive ? 1.2 : 1;
+        haloRef.current.style.transform = `translate3d(${haloX - 48}px, ${haloY - 48}px, 0) scale(${scale})`;
+      }
+      // Stop the rAF loop cleanly once the halo settles (saves CPU when idle)
+      if (Math.abs(dx) > 0.3 || Math.abs(dy) > 0.3) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
 
-      const s = document.createElement('span');
-      const size = 6 + Math.random() * 8;
-      const dx = (Math.random() - 0.5) * 46;
-      const dy = (Math.random() - 0.5) * 46;
-      s.className = `mirro-sparkle ${dark ? 'mirro-sparkle-silver' : 'mirro-sparkle-gold'}`;
-      s.style.width = `${size}px`;
-      s.style.height = `${size}px`;
-      s.style.left = `${x - size / 2}px`;
-      s.style.top = `${y - size / 2}px`;
-      s.style.setProperty('--dx', `${dx}px`);
-      s.style.setProperty('--dy', `${dy}px`);
-      sparkleContainer.appendChild(s);
-      setTimeout(() => s.remove(), 650);
+    const scheduleTick = () => {
+      if (!rafId) rafId = requestAnimationFrame(tick);
     };
 
     const onMove = (e: PointerEvent) => {
@@ -63,72 +64,54 @@ export function CursorShimmer({ dark }: CursorShimmerProps) {
         target?.closest('[data-no-shimmer], input, textarea, select, [contenteditable="true"]')
       );
       if (inNoShimmerZone) {
-        visible = false;
-        if (dotRef.current) dotRef.current.style.opacity = '0';
-        if (haloRef.current) haloRef.current.style.opacity = '0';
+        setHidden();
         return;
       }
 
+      if (!visible) {
+        haloX = mouseX;
+        haloY = mouseY;
+      }
       visible = true;
       hoveringInteractive = Boolean(target?.closest('button, a, [role="button"]'));
 
       if (dotRef.current) {
         dotRef.current.style.opacity = '1';
-        const scale = hoveringInteractive ? 1.45 : 1;
+        const scale = hoveringInteractive ? 1.25 : 1;
         dotRef.current.style.transform = `translate3d(${mouseX - 10}px, ${mouseY - 10}px, 0) scale(${scale})`;
       }
       if (haloRef.current) {
         haloRef.current.style.opacity = '1';
       }
 
-      spawnSparkle(mouseX, mouseY);
-    };
-
-    const onLeave = () => {
-      visible = false;
-      if (dotRef.current) dotRef.current.style.opacity = '0';
-      if (haloRef.current) haloRef.current.style.opacity = '0';
-    };
-
-    const tick = () => {
-      haloX += (mouseX - haloX) * 0.16;
-      haloY += (mouseY - haloY) * 0.16;
-      if (haloRef.current && visible) {
-        const scale = hoveringInteractive ? 1.3 : 1;
-        haloRef.current.style.transform = `translate3d(${haloX - 48}px, ${haloY - 48}px, 0) scale(${scale})`;
-      }
-      rafId = requestAnimationFrame(tick);
+      scheduleTick();
     };
 
     window.addEventListener('pointermove', onMove, { passive: true });
-    document.addEventListener('pointerleave', onLeave);
-    rafId = requestAnimationFrame(tick);
+    document.addEventListener('pointerleave', setHidden);
 
     return () => {
       window.removeEventListener('pointermove', onMove);
-      document.removeEventListener('pointerleave', onLeave);
-      cancelAnimationFrame(rafId);
+      document.removeEventListener('pointerleave', setHidden);
+      if (rafId) cancelAnimationFrame(rafId);
     };
   }, [dark]);
 
   return (
     <div className="pointer-events-none fixed inset-0 z-[60] overflow-hidden" aria-hidden="true">
-      {/* Sparkle trail container */}
-      <div ref={trailRef} className="absolute inset-0" />
-
-      {/* Soft trailing shimmer halo */}
+      {/* Soft trailing radial shimmer halo (pure gradient, no blur filter) */}
       <div
         ref={haloRef}
-        className={`absolute left-0 top-0 h-24 w-24 rounded-full opacity-0 transition-opacity duration-300 ${
+        className={`absolute left-0 top-0 h-24 w-24 rounded-full opacity-0 transition-opacity duration-200 ${
           dark ? 'mirro-halo-silver' : 'mirro-halo-gold'
         }`}
         style={{ willChange: 'transform, opacity' }}
       />
 
-      {/* Crisp shimmer dot */}
+      {/* Crisp 2x shimmer dot */}
       <div
         ref={dotRef}
-        className={`absolute left-0 top-0 h-5 w-5 rounded-full opacity-0 transition-opacity duration-200 ${
+        className={`absolute left-0 top-0 h-5 w-5 rounded-full opacity-0 transition-opacity duration-150 ${
           dark ? 'mirro-dot-silver' : 'mirro-dot-gold'
         }`}
         style={{ willChange: 'transform, opacity' }}
