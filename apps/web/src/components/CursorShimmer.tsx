@@ -39,9 +39,9 @@ export function CursorShimmer({ dark }: CursorShimmerProps) {
       lastSparkle = now;
 
       const s = document.createElement('span');
-      const size = 3 + Math.random() * 4;
-      const dx = (Math.random() - 0.5) * 26;
-      const dy = (Math.random() - 0.5) * 26;
+      const size = 6 + Math.random() * 8;
+      const dx = (Math.random() - 0.5) * 46;
+      const dy = (Math.random() - 0.5) * 46;
       s.className = `mirro-sparkle ${dark ? 'mirro-sparkle-silver' : 'mirro-sparkle-gold'}`;
       s.style.width = `${size}px`;
       s.style.height = `${size}px`;
@@ -75,7 +75,7 @@ export function CursorShimmer({ dark }: CursorShimmerProps) {
       if (dotRef.current) {
         dotRef.current.style.opacity = '1';
         const scale = hoveringInteractive ? 1.45 : 1;
-        dotRef.current.style.transform = `translate3d(${mouseX - 5}px, ${mouseY - 5}px, 0) scale(${scale})`;
+        dotRef.current.style.transform = `translate3d(${mouseX - 10}px, ${mouseY - 10}px, 0) scale(${scale})`;
       }
       if (haloRef.current) {
         haloRef.current.style.opacity = '1';
@@ -95,7 +95,7 @@ export function CursorShimmer({ dark }: CursorShimmerProps) {
       haloY += (mouseY - haloY) * 0.16;
       if (haloRef.current && visible) {
         const scale = hoveringInteractive ? 1.3 : 1;
-        haloRef.current.style.transform = `translate3d(${haloX - 24}px, ${haloY - 24}px, 0) scale(${scale})`;
+        haloRef.current.style.transform = `translate3d(${haloX - 48}px, ${haloY - 48}px, 0) scale(${scale})`;
       }
       rafId = requestAnimationFrame(tick);
     };
@@ -119,7 +119,7 @@ export function CursorShimmer({ dark }: CursorShimmerProps) {
       {/* Soft trailing shimmer halo */}
       <div
         ref={haloRef}
-        className={`absolute left-0 top-0 h-12 w-12 rounded-full opacity-0 transition-opacity duration-300 ${
+        className={`absolute left-0 top-0 h-24 w-24 rounded-full opacity-0 transition-opacity duration-300 ${
           dark ? 'mirro-halo-silver' : 'mirro-halo-gold'
         }`}
         style={{ willChange: 'transform, opacity' }}
@@ -128,7 +128,7 @@ export function CursorShimmer({ dark }: CursorShimmerProps) {
       {/* Crisp shimmer dot */}
       <div
         ref={dotRef}
-        className={`absolute left-0 top-0 h-2.5 w-2.5 rounded-full opacity-0 transition-opacity duration-200 ${
+        className={`absolute left-0 top-0 h-5 w-5 rounded-full opacity-0 transition-opacity duration-200 ${
           dark ? 'mirro-dot-silver' : 'mirro-dot-gold'
         }`}
         style={{ willChange: 'transform, opacity' }}
