@@ -28,6 +28,8 @@ import {
   Save,
   X,
   Plus,
+  MoreVertical,
+  CheckSquare,
 } from 'lucide-react';
 import {
   canEditBoard,
@@ -113,6 +115,7 @@ export function BoardPage() {
   const [panelTab, setPanelTab] = useState<'ai' | 'comments' | 'history' | null>('ai');
   const [showShare, setShowShare] = useState(false);
   const [showExport, setShowExport] = useState(false);
+  const [showBoardMenu, setShowBoardMenu] = useState(false);
   const [showToolsDrawer, setShowToolsDrawer] = useState(false);
   const aiPollTimersRef = useRef<number[]>([]);
 
@@ -213,7 +216,12 @@ export function BoardPage() {
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
         return;
       }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        const allIds = collab.objects.map((o) => o.id);
+        setSelectedIds(allIds);
+        collab.updateSelection(allIds);
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) collab.redo();
         else collab.undo();
@@ -253,6 +261,29 @@ export function BoardPage() {
     () => selectedObjects.filter((o) => o.type === 'sticky').map((o) => o.id),
     [selectedObjects]
   );
+
+  const handleSelectAll = () => {
+    const allIds = collab.objects.map((o) => o.id);
+    setTool('select');
+    setSelectedIds(allIds);
+    collab.updateSelection(allIds);
+    setShowBoardMenu(false);
+  };
+
+  const handleClearBoard = () => {
+    if (!canEdit || collab.objects.length === 0) return;
+    if (
+      !window.confirm(
+        `Delete all ${collab.objects.length} objects from this board? You can undo with Ctrl+Z.`
+      )
+    ) {
+      return;
+    }
+    collab.deleteObjects(collab.objects.map((o) => o.id));
+    setSelectedIds([]);
+    collab.updateSelection([]);
+    setShowBoardMenu(false);
+  };
 
   const handleSaveTitle = async () => {
     if (!board || !canEdit || !titleDraft.trim() || titleDraft === board.title) return;
@@ -435,35 +466,129 @@ export function BoardPage() {
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[#F7F8FA]">
-      {/* Top Bar */}
-      <header className="z-20 flex h-14 shrink-0 items-center justify-between border-b border-[#E3E7ED] bg-white px-3 sm:px-4">
-        <div className="flex min-w-0 items-center gap-2.5">
+      {/* Floating Dual-Pill Top Bar (Mirro Lavender-Indigo Style) */}
+      <header className="pointer-events-none absolute inset-x-0 top-3 z-30 flex items-center justify-between gap-2 px-3 sm:px-4">
+        {/* Left Floating Pill */}
+        <div className="pointer-events-auto flex min-w-0 items-center gap-1.5 rounded-2xl border border-[#DDD8FF] bg-white/95 px-2 py-1.5 shadow-lg shadow-indigo-900/5 backdrop-blur-md">
           <button
             type="button"
             onClick={() => navigate('/dashboard')}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-[#697386] hover:bg-[#F3F4F6] hover:text-[#20242C]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#555A7A] transition hover:bg-[#EEF2FF] hover:text-[#5B4DFF]"
             aria-label="Back to workspace"
+            title="Back to dashboard"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
+
+          <div
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#6C5BFF] to-[#4E46E5] text-xs font-extrabold text-white shadow-sm shadow-indigo-500/30"
+            aria-hidden="true"
+          >
+            M
+          </div>
+
           <input
             value={titleDraft}
             onChange={(e) => setTitleDraft(e.target.value)}
             onBlur={() => void handleSaveTitle()}
             onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
             readOnly={!canEdit}
-            className="max-w-[180px] truncate rounded-md bg-transparent px-2 py-1 text-sm font-semibold text-[#20242C] hover:bg-[#F3F4F6] focus:bg-[#F3F4F6] focus:outline-none sm:max-w-xs"
+            className="max-w-[130px] truncate rounded-lg bg-transparent px-2 py-1 text-sm font-semibold text-[#1E2235] hover:bg-[#F4F3FF] focus:bg-[#F4F3FF] focus:outline-none sm:max-w-[220px]"
             aria-label="Board title"
           />
-          <span className="hidden rounded-full bg-[#F3F4F6] px-2 py-0.5 text-[10px] font-medium capitalize text-[#475569] sm:inline">
+
+          {/* More Board Actions Menu (Select All / Delete All / Zoom / Save) */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setShowBoardMenu((v) => !v)}
+              className={`flex h-8 w-8 items-center justify-center rounded-xl transition ${
+                showBoardMenu
+                  ? 'bg-[#EEF2FF] text-[#5B4DFF]'
+                  : 'text-[#555A7A] hover:bg-[#F4F3FF] hover:text-[#1E2235]'
+              }`}
+              aria-label="Board actions"
+              title="Board actions"
+            >
+              <MoreVertical className="h-4 w-4" />
+            </button>
+            {showBoardMenu && (
+              <>
+                <div className="fixed inset-0 z-30" onClick={() => setShowBoardMenu(false)} />
+                <div className="absolute left-0 top-10 z-40 w-56 rounded-2xl border border-[#DDD8FF] bg-white p-1.5 shadow-xl shadow-indigo-900/10">
+                  <button
+                    type="button"
+                    disabled={collab.objects.length === 0}
+                    onClick={handleSelectAll}
+                    className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium text-[#1E2235] hover:bg-[#F4F3FF] disabled:opacity-40"
+                  >
+                    <span className="flex items-center gap-2">
+                      <CheckSquare className="h-3.5 w-3.5 text-[#5B4DFF]" />
+                      Select all objects
+                    </span>
+                    <span className="font-mono text-[10px] text-[#697386]">Ctrl+A</span>
+                  </button>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      disabled={collab.objects.length === 0}
+                      onClick={handleClearBoard}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-[#C2413B] hover:bg-red-50 disabled:opacity-40"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Clear board ({collab.objects.length})
+                    </button>
+                  )}
+                  <div className="my-1 h-px bg-[#EEF0F6]" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleZoomToFit();
+                      setShowBoardMenu(false);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs text-[#3B3F5E] hover:bg-[#F4F3FF]"
+                  >
+                    <Maximize2 className="h-3.5 w-3.5" />
+                    Zoom to fit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void handleCreateVersion();
+                      setShowBoardMenu(false);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs text-[#3B3F5E] hover:bg-[#F4F3FF]"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    Save version checkpoint
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowBoardMenu(false);
+                      navigate('/dashboard');
+                    }}
+                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs text-[#3B3F5E] hover:bg-[#F4F3FF]"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    Back to dashboard
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+
+          <div className="hidden h-5 w-px bg-[#E6E8F2] sm:block" />
+          <span className="hidden rounded-full bg-[#F4F3FF] px-2.5 py-0.5 text-[10px] font-semibold capitalize text-[#5B4DFF] sm:inline">
             {role}
           </span>
           <SyncBadge status={collab.status} />
         </div>
 
-        <div className="flex items-center gap-2">
+        {/* Right Floating Pill */}
+        <div className="pointer-events-auto flex items-center gap-2 rounded-2xl border border-[#DDD8FF] bg-white/95 px-2 py-1.5 shadow-lg shadow-indigo-900/5 backdrop-blur-md">
           {/* Online participants */}
-          <div className="hidden items-center -space-x-1.5 sm:flex" title="Online collaborators">
+          <div className="hidden items-center -space-x-1.5 md:flex" title="Online collaborators">
             {collab.participants.slice(0, 5).map((p) => (
               <div
                 key={p.userId}
@@ -486,7 +611,7 @@ export function BoardPage() {
             <button
               type="button"
               onClick={() => setShowExport((v) => !v)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E3E7ED] bg-white px-2.5 text-xs font-medium text-[#20242C] hover:bg-[#F3F4F6]"
+              className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[#E6E8F2] bg-white px-2.5 text-xs font-medium text-[#20242C] hover:bg-[#F4F3FF]"
             >
               <Download className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Export</span>
@@ -494,14 +619,14 @@ export function BoardPage() {
             {showExport && (
               <>
                 <div className="fixed inset-0 z-30" onClick={() => setShowExport(false)} />
-                <div className="absolute right-0 top-10 z-40 w-40 rounded-xl border border-[#E3E7ED] bg-white p-1.5 shadow-lg">
+                <div className="absolute right-0 top-10 z-40 w-40 rounded-xl border border-[#DDD8FF] bg-white p-1.5 shadow-lg">
                   <button
                     type="button"
                     onClick={() => {
                       exportStageAsPNG(stageRef.current, board?.title ?? 'board');
                       setShowExport(false);
                     }}
-                    className="block w-full rounded-lg px-3 py-2 text-left text-xs hover:bg-[#F3F4F6]"
+                    className="block w-full rounded-lg px-3 py-2 text-left text-xs hover:bg-[#F4F3FF]"
                   >
                     Export as PNG
                   </button>
@@ -511,7 +636,7 @@ export function BoardPage() {
                       exportObjectsAsSVG(collab.objects, board?.title ?? 'board');
                       setShowExport(false);
                     }}
-                    className="block w-full rounded-lg px-3 py-2 text-left text-xs hover:bg-[#F3F4F6]"
+                    className="block w-full rounded-lg px-3 py-2 text-left text-xs hover:bg-[#F4F3FF]"
                   >
                     Export as SVG
                   </button>
@@ -521,7 +646,7 @@ export function BoardPage() {
                       exportStageAsPDF(stageRef.current, board?.title ?? 'board');
                       setShowExport(false);
                     }}
-                    className="block w-full rounded-lg px-3 py-2 text-left text-xs hover:bg-[#F3F4F6]"
+                    className="block w-full rounded-lg px-3 py-2 text-left text-xs hover:bg-[#F4F3FF]"
                   >
                     Export as PDF
                   </button>
@@ -534,7 +659,7 @@ export function BoardPage() {
             <button
               type="button"
               onClick={() => setShowShare(true)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#5557D9] px-3 text-xs font-medium text-white hover:bg-[#4446C2]"
+              className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#5B4DFF] to-[#7C5BFF] px-3 text-xs font-semibold text-white shadow-sm shadow-indigo-500/25 transition hover:brightness-105"
             >
               <Share2 className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Share</span>
@@ -542,11 +667,11 @@ export function BoardPage() {
           )}
 
           {/* Panel tabs */}
-          <div className="flex rounded-lg border border-[#E3E7ED] bg-[#F7F8FA] p-0.5">
+          <div className="flex rounded-xl border border-[#E6E8F2] bg-[#F6F5FF] p-0.5">
             <button
               type="button"
               onClick={() => setPanelTab(panelTab === 'ai' ? null : 'ai')}
-              className={`rounded-md p-1.5 ${panelTab === 'ai' ? 'bg-white text-[#5557D9] shadow-sm' : 'text-[#697386]'}`}
+              className={`rounded-lg p-1.5 transition ${panelTab === 'ai' ? 'bg-white text-[#5B4DFF] shadow-sm' : 'text-[#697386] hover:text-[#1E2235]'}`}
               title="AI Facilitator"
               aria-label="AI Facilitator"
             >
@@ -555,7 +680,7 @@ export function BoardPage() {
             <button
               type="button"
               onClick={() => setPanelTab(panelTab === 'comments' ? null : 'comments')}
-              className={`rounded-md p-1.5 ${panelTab === 'comments' ? 'bg-white text-[#5557D9] shadow-sm' : 'text-[#697386]'}`}
+              className={`rounded-lg p-1.5 transition ${panelTab === 'comments' ? 'bg-white text-[#5B4DFF] shadow-sm' : 'text-[#697386] hover:text-[#1E2235]'}`}
               title="Comments"
               aria-label="Comments"
             >
@@ -564,7 +689,7 @@ export function BoardPage() {
             <button
               type="button"
               onClick={() => setPanelTab(panelTab === 'history' ? null : 'history')}
-              className={`rounded-md p-1.5 ${panelTab === 'history' ? 'bg-white text-[#5557D9] shadow-sm' : 'text-[#697386]'}`}
+              className={`rounded-lg p-1.5 transition ${panelTab === 'history' ? 'bg-white text-[#5B4DFF] shadow-sm' : 'text-[#697386] hover:text-[#1E2235]'}`}
               title="Version History"
               aria-label="Version History"
             >
@@ -648,10 +773,18 @@ export function BoardPage() {
 
         {/* Contextual Selection Toolbar */}
         {canEdit && selectedObjects.length > 0 && (
-          <div className="absolute left-1/2 top-4 z-20 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-[#E3E7ED] bg-white px-3 py-1.5 shadow-md">
+          <div className="absolute left-1/2 top-20 z-20 flex -translate-x-1/2 items-center gap-2 rounded-2xl border border-[#DDD8FF] bg-white/95 px-3 py-1.5 shadow-lg shadow-indigo-900/5 backdrop-blur-md">
             <span className="text-xs font-medium text-[#697386]">
               {selectedObjects.length} selected
             </span>
+            <button
+              type="button"
+              onClick={handleSelectAll}
+              className="rounded-lg px-2 py-0.5 text-[11px] font-medium text-[#5B4DFF] hover:bg-[#F4F3FF]"
+              title="Select all objects (Ctrl+A)"
+            >
+              All
+            </button>
             <div className="h-4 w-px bg-[#E3E7ED]" />
             {STICKY_COLORS.map((c) => (
               <button
@@ -771,7 +904,7 @@ export function BoardPage() {
 
         {/* Right Side Panel */}
         {panelTab && (
-          <aside className="z-20 flex w-80 shrink-0 flex-col border-l border-[#E3E7ED] bg-white shadow-sm">
+          <aside className="z-20 flex w-80 shrink-0 flex-col border-l border-[#E3E7ED] bg-white pt-16 shadow-sm">
             <div className="flex items-center justify-between border-b border-[#E3E7ED] px-4 py-3">
               <h2 className="text-sm font-semibold text-[#20242C]">
                 {panelTab === 'ai'
