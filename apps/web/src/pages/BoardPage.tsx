@@ -874,7 +874,7 @@ export function BoardPage() {
         )}
 
         {/* Canvas */}
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <CanvasStage
             objects={collab.objects}
             tool={tool}
@@ -953,14 +953,14 @@ export function BoardPage() {
           </button>
         </div>
 
-        {/* Right Side Panel (slide-over drawer on mobile, docked sidebar on desktop) */}
+        {/* Right Floating Side Panel (always visible on both desktop & mobile — never clipped!) */}
         {panelTab && (
           <>
             <div
-              className="fixed inset-0 z-30 bg-black/25 sm:hidden"
+              className="fixed inset-0 z-30 bg-black/20 sm:hidden"
               onClick={() => setPanelTab(null)}
             />
-            <aside className="fixed inset-y-0 right-0 z-40 flex w-full max-w-[340px] shrink-0 flex-col border-l border-[#E3E7ED] bg-white pt-2 shadow-2xl sm:static sm:z-20 sm:w-80 sm:max-w-none sm:pt-16 sm:shadow-sm">
+            <aside className="fixed bottom-3 right-3 top-28 z-40 flex w-[calc(100vw-24px)] max-w-[340px] flex-col overflow-hidden rounded-2xl border border-[#DDD8FF] bg-white/98 shadow-2xl shadow-indigo-900/15 backdrop-blur-md sm:bottom-4 sm:right-4 sm:top-[72px] sm:w-80">
             <div className="flex items-center justify-between border-b border-[#E3E7ED] px-4 py-3">
               <h2 className="text-sm font-semibold text-[#20242C]">
                 {panelTab === 'ai'
