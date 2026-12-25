@@ -23,6 +23,16 @@ import {
   Zap,
   Circle,
   ArrowUpRight,
+  History,
+  MessageSquare,
+  Download,
+  ShieldCheck,
+  Server,
+  Cpu,
+  Layers,
+  GitBranch,
+  Map,
+  RotateCcw,
 } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
 
@@ -30,36 +40,102 @@ type InfoTab = 'features' | 'templates' | 'about' | null;
 
 const INFO_CONTENT: Record<
   Exclude<InfoTab, null>,
-  { title: string; subtitle: string; items: Array<{ title: string; desc: string }> }
+  {
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    items: Array<{ title: string; desc: string; icon: typeof Zap }>;
+  }
 > = {
   features: {
+    eyebrow: 'Enhance Your Workflow',
     title: 'Built for real-time teams',
     subtitle: 'Everything needed to brainstorm, design, and ship ideas together.',
     items: [
-      { title: 'Live Yjs CRDT Sync', desc: 'Concurrent editing, live cursors, and zero merge conflicts.' },
-      { title: 'Gemini AI Facilitator', desc: 'Cluster sticky notes, generate editable diagrams, and summarize boards.' },
-      { title: 'Offline-First Editing', desc: 'Local changes persist in IndexedDB and sync automatically on reconnect.' },
-      { title: 'Version History', desc: 'Save named checkpoints, preview older states, and restore safely.' },
+      {
+        title: 'Live Yjs CRDT Sync',
+        desc: 'Concurrent editing, live cursors, and zero merge conflicts.',
+        icon: Zap,
+      },
+      {
+        title: 'Gemini AI Facilitator',
+        desc: 'Cluster sticky notes, generate editable diagrams, and summarize boards.',
+        icon: Sparkles,
+      },
+      {
+        title: 'Offline-First Editing',
+        desc: 'Local changes persist in IndexedDB and sync automatically on reconnect.',
+        icon: CloudOff,
+      },
+      {
+        title: 'Version History',
+        desc: 'Save named checkpoints, preview older states, and restore safely.',
+        icon: History,
+      },
+      {
+        title: 'Comments & @Mentions',
+        desc: 'Discuss objects in threads, reply, mention teammates, and get notifications.',
+        icon: MessageSquare,
+      },
+      {
+        title: 'PNG, SVG & PDF Export',
+        desc: 'Download high-quality snapshots of any board layout in one click.',
+        icon: Download,
+      },
     ],
   },
   templates: {
+    eyebrow: 'Start Faster',
     title: 'Starter templates',
     subtitle: 'Launch new boards with editable shapes, sticky notes, and connectors.',
     items: [
-      { title: 'Brainstorming', desc: 'Collect and group raw team ideas with color-coded sticky notes.' },
-      { title: 'Retrospective', desc: 'Run sprint retros across Went Well, To Improve, and Action Items.' },
-      { title: 'User Journey', desc: 'Map customer stages, touchpoints, pain points, and opportunities.' },
-      { title: 'System Design', desc: 'Start with a ready-made architecture diagram and live connectors.' },
+      {
+        title: 'Brainstorming',
+        desc: 'Collect and group raw team ideas with color-coded sticky notes.',
+        icon: Lightbulb,
+      },
+      {
+        title: 'Retrospective',
+        desc: 'Run sprint retros across Went Well, To Improve, and Action Items.',
+        icon: RotateCcw,
+      },
+      {
+        title: 'User Journey',
+        desc: 'Map customer stages, touchpoints, pain points, and opportunities.',
+        icon: Map,
+      },
+      {
+        title: 'System Design',
+        desc: 'Start with a ready-made architecture diagram and live connectors.',
+        icon: GitBranch,
+      },
     ],
   },
   about: {
+    eyebrow: 'Under the Hood',
     title: 'About Mirro',
     subtitle: 'A full-stack collaborative whiteboard with an asynchronous AI facilitator.',
     items: [
-      { title: 'Frontend', desc: 'React 18, TypeScript, Vite, Tailwind CSS v4, React Konva, Yjs.' },
-      { title: 'Backend & Realtime', desc: 'Node.js, Express, WebSockets, MongoDB Atlas, Upstash Redis.' },
-      { title: 'AI Worker', desc: 'BullMQ background queue powered by Google Gemini.' },
-      { title: 'Security', desc: 'bcrypt hashing, JWT + refresh-token rotation, server-enforced RBAC.' },
+      {
+        title: 'Frontend',
+        desc: 'React 18, TypeScript, Vite, Tailwind CSS v4, React Konva, Yjs.',
+        icon: Layers,
+      },
+      {
+        title: 'Backend & Realtime',
+        desc: 'Node.js, Express, WebSockets, MongoDB Atlas, Upstash Redis.',
+        icon: Server,
+      },
+      {
+        title: 'AI Worker',
+        desc: 'BullMQ background queue powered by Google Gemini.',
+        icon: Cpu,
+      },
+      {
+        title: 'Security',
+        desc: 'bcrypt hashing, JWT + refresh-token rotation, server-enforced RBAC.',
+        icon: ShieldCheck,
+      },
     ],
   },
 };
@@ -875,58 +951,109 @@ export function AuthPage() {
         </div>
       </footer>
 
-      {/* Interactive Features / Templates / About Modal */}
+      {/* Interactive Dark-Violet Showcase Modal (Features / Templates / About) */}
       {infoTab && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#06040D]/75 p-3 backdrop-blur-md sm:p-6"
           onClick={() => setInfoTab(null)}
         >
           <div
-            className={`w-full max-w-lg rounded-2xl border p-6 shadow-2xl ${
-              dark
-                ? 'border-white/15 bg-[#181A2E] text-white'
-                : 'border-[#E3E7ED] bg-white text-[#1B1E32]'
-            }`}
+            className="relative max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-3xl border border-violet-500/25 bg-[#090714] px-5 pb-8 pt-4 text-white shadow-[0_0_80px_rgba(124,58,237,0.35)] sm:px-10 sm:pb-10"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h3 className="text-lg font-bold">{INFO_CONTENT[infoTab].title}</h3>
-                <p className={`mt-1 text-xs ${dark ? 'text-slate-400' : 'text-[#626884]'}`}>
-                  {INFO_CONTENT[infoTab].subtitle}
-                </p>
+            {/* Ambient violet glow + subtle grid */}
+            <div
+              className="pointer-events-none absolute inset-0 rounded-3xl opacity-30"
+              style={{
+                backgroundImage:
+                  'linear-gradient(rgba(139,92,246,0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(139,92,246,0.12) 1px, transparent 1px)',
+                backgroundSize: '42px 42px',
+              }}
+            />
+            <div className="pointer-events-none absolute -top-24 left-1/2 h-72 w-[520px] -translate-x-1/2 rounded-full bg-violet-600/30 blur-3xl" />
+
+            {/* Modal top nav */}
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+              <div className="flex items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#7C5BFF] to-[#4E46E5] text-sm font-extrabold text-white shadow-lg shadow-violet-600/40">
+                  M
+                </div>
+                <span className="text-sm font-bold tracking-tight text-white">Mirro</span>
               </div>
-              <button
-                type="button"
-                onClick={() => setInfoTab(null)}
-                aria-label="Close"
-                className={`rounded-lg p-1.5 ${
-                  dark ? 'hover:bg-white/10' : 'hover:bg-slate-100'
-                }`}
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              {INFO_CONTENT[infoTab].items.map((item) => (
-                <div
-                  key={item.title}
-                  className={`rounded-xl border p-3 ${
-                    dark
-                      ? 'border-white/10 bg-white/5'
-                      : 'border-[#E8ECF4] bg-[#F8F9FD]'
-                  }`}
-                >
-                  <div className="text-xs font-semibold">{item.title}</div>
-                  <div
-                    className={`mt-1 text-[11px] leading-relaxed ${
-                      dark ? 'text-slate-400' : 'text-[#5E647D]'
+
+              <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] p-1">
+                {(['features', 'templates', 'about'] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setInfoTab(tab)}
+                    className={`rounded-full px-3.5 py-1 text-xs font-medium capitalize transition ${
+                      infoTab === tab
+                        ? 'bg-violet-600/90 text-white shadow-sm shadow-violet-500/40'
+                        : 'text-slate-400 hover:text-white'
                     }`}
                   >
-                    {item.desc}
+                    {tab}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInfoTab(null);
+                    switchToRegister();
+                  }}
+                  className="hidden rounded-full bg-gradient-to-r from-[#6D4AFF] to-[#8B5CF6] px-4 py-1.5 text-xs font-semibold text-white shadow-lg shadow-violet-600/35 transition hover:brightness-110 sm:inline-flex"
+                >
+                  Try for free
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInfoTab(null)}
+                  aria-label="Close"
+                  className="rounded-full border border-white/10 bg-white/[0.05] p-1.5 text-slate-300 transition hover:bg-white/15 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Centered heading */}
+            <div className="relative z-10 mx-auto mt-8 max-w-2xl text-center">
+              <span className="inline-flex items-center rounded-full border border-violet-400/25 bg-violet-500/10 px-3.5 py-1 text-[11px] font-medium text-violet-200">
+                {INFO_CONTENT[infoTab].eyebrow}
+              </span>
+              <h3 className="mt-4 text-3xl font-bold tracking-tight text-white sm:text-4xl">
+                {INFO_CONTENT[infoTab].title}
+              </h3>
+              <p className="mx-auto mt-3 max-w-xl text-xs leading-relaxed text-slate-400 sm:text-sm">
+                {INFO_CONTENT[infoTab].subtitle}
+              </p>
+            </div>
+
+            {/* Glowing Card Grid */}
+            <div
+              className={`relative z-10 mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 ${
+                INFO_CONTENT[infoTab].items.length >= 6 ? 'lg:grid-cols-3' : 'lg:grid-cols-2'
+              }`}
+            >
+              {INFO_CONTENT[infoTab].items.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div
+                    key={item.title}
+                    className="group flex flex-col items-center rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-6 text-center backdrop-blur-sm transition duration-300 hover:border-violet-400/45 hover:bg-violet-500/[0.08] hover:shadow-[0_0_28px_rgba(139,92,246,0.18)]"
+                  >
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-violet-400/30 bg-gradient-to-br from-violet-600/35 to-indigo-600/20 text-violet-300 shadow-[0_0_20px_rgba(139,92,246,0.35)] transition group-hover:scale-105 group-hover:text-white">
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <div className="mt-4 text-sm font-semibold text-white">{item.title}</div>
+                    <div className="mt-2 text-xs leading-relaxed text-slate-400">{item.desc}</div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
