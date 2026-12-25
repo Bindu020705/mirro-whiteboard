@@ -1,7 +1,7 @@
 FROM node:22-alpine AS base
-RUN corepack enable
+RUN npm install -g pnpm@12.30.1
 WORKDIR /app
-COPY pnpm-workspace.yaml package.json ./
+COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
 COPY packages/config/package.json ./packages/config/
 COPY packages/shared/package.json ./packages/shared/
 COPY apps/worker/package.json ./apps/worker/
