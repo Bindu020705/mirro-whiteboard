@@ -252,7 +252,7 @@ export function AuthPage() {
       {/* Main Hero + Preview + Auth Grid */}
       <main className="relative z-10 mx-auto grid max-w-[1380px] grid-cols-1 items-center gap-8 px-5 pb-12 pt-2 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_380px] lg:gap-6 lg:pt-6 xl:gap-10">
         {/* Left Hero Column */}
-        <section className="space-y-6">
+        <section className="order-1 space-y-6">
           <div
             className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-xs font-medium backdrop-blur-md ${
               dark
@@ -403,10 +403,10 @@ export function AuthPage() {
         </section>
 
         {/* Center Interactive Floating Whiteboard Preview */}
-        <section className="relative hidden min-h-[430px] items-center justify-center lg:flex">
+        <section className="relative order-3 flex min-h-[340px] items-center justify-center py-8 sm:min-h-[410px] lg:order-2 lg:min-h-[430px] lg:py-0">
           {/* Floating AI Summary Card */}
           <div
-            className={`animate-mirro-float absolute -top-2 right-2 z-20 w-52 rounded-2xl border p-3 shadow-xl backdrop-blur-xl ${
+            className={`animate-mirro-float absolute -top-1 right-0 z-20 w-44 rounded-2xl border p-2.5 shadow-xl backdrop-blur-xl sm:-top-2 sm:right-2 sm:w-52 sm:p-3 ${
               dark
                 ? 'border-white/20 bg-[#1B1D36]/90 text-white'
                 : 'border-white bg-white/85 text-[#1F233A]'
@@ -416,14 +416,14 @@ export function AuthPage() {
               <Sparkles className="h-3.5 w-3.5" />
               AI Summary
             </div>
-            <p className={`mt-1 text-[11px] ${dark ? 'text-slate-300' : 'text-[#555A7A]'}`}>
+            <p className={`mt-1 text-[10px] sm:text-[11px] ${dark ? 'text-slate-300' : 'text-[#555A7A]'}`}>
               Key points: 3 themes found...
             </p>
           </div>
 
           {/* Tilted Mini Whiteboard Window */}
           <div
-            className={`relative w-full max-w-[440px] -rotate-2 rounded-3xl border p-3 shadow-2xl shadow-indigo-900/20 backdrop-blur-xl transition-transform duration-500 hover:rotate-0 ${
+            className={`relative w-full max-w-[340px] -rotate-2 rounded-3xl border p-2.5 shadow-2xl shadow-indigo-900/20 backdrop-blur-xl transition-transform duration-500 hover:rotate-0 sm:max-w-[440px] sm:p-3 ${
               dark ? 'border-white/20 bg-[#191B30]/95' : 'border-white bg-white/90'
             }`}
           >
@@ -553,7 +553,7 @@ export function AuthPage() {
 
           {/* Caption accent */}
           <div
-            className={`absolute bottom-2 left-10 -rotate-3 font-serif text-lg italic tracking-wide ${
+            className={`absolute bottom-0 left-4 -rotate-3 font-serif text-base italic tracking-wide sm:bottom-2 sm:left-10 sm:text-lg ${
               dark ? 'text-indigo-200/80' : 'text-[#2D2F5E]'
             }`}
           >
@@ -562,7 +562,7 @@ export function AuthPage() {
         </section>
 
         {/* Right Glassmorphic Auth Card */}
-        <section className="w-full">
+        <section className="order-2 w-full lg:order-3">
           <div
             className={`mx-auto w-full max-w-[380px] rounded-3xl border p-7 shadow-2xl shadow-indigo-900/15 backdrop-blur-xl ${
               dark
