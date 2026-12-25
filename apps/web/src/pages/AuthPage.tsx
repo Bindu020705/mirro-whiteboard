@@ -665,6 +665,7 @@ export function AuthPage() {
         {/* Right Glassmorphic Auth Card */}
         <section className="order-3 w-full lg:order-3">
           <div
+            data-no-shimmer
             className={`mx-auto w-full max-w-[380px] rounded-3xl border p-7 shadow-2xl shadow-indigo-900/15 backdrop-blur-xl ${
               dark
                 ? 'border-white/15 bg-[#191B30]/85 text-white'

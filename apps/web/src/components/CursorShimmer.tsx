@@ -57,14 +57,24 @@ export function CursorShimmer({ dark }: CursorShimmerProps) {
       if (e.pointerType !== 'mouse') return;
       mouseX = e.clientX;
       mouseY = e.clientY;
-      visible = true;
 
       const target = e.target as HTMLElement | null;
-      hoveringInteractive = Boolean(target?.closest('button, a, input, [role="button"]'));
+      const inNoShimmerZone = Boolean(
+        target?.closest('[data-no-shimmer], input, textarea, select, [contenteditable="true"]')
+      );
+      if (inNoShimmerZone) {
+        visible = false;
+        if (dotRef.current) dotRef.current.style.opacity = '0';
+        if (haloRef.current) haloRef.current.style.opacity = '0';
+        return;
+      }
+
+      visible = true;
+      hoveringInteractive = Boolean(target?.closest('button, a, [role="button"]'));
 
       if (dotRef.current) {
         dotRef.current.style.opacity = '1';
-        const scale = hoveringInteractive ? 1.55 : 1;
+        const scale = hoveringInteractive ? 1.45 : 1;
         dotRef.current.style.transform = `translate3d(${mouseX - 5}px, ${mouseY - 5}px, 0) scale(${scale})`;
       }
       if (haloRef.current) {
