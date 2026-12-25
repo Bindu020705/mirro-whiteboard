@@ -467,9 +467,9 @@ export function BoardPage() {
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[#F7F8FA]">
       {/* Floating Dual-Pill Top Bar (Mirro Lavender-Indigo Style) */}
-      <header className="pointer-events-none absolute inset-x-0 top-3 z-30 flex items-center justify-between gap-2 px-3 sm:px-4">
+      <header className="pointer-events-none absolute inset-x-0 top-2.5 z-30 flex flex-wrap items-center justify-between gap-2 px-2.5 sm:top-3 sm:flex-nowrap sm:px-4">
         {/* Left Floating Pill */}
-        <div className="pointer-events-auto flex min-w-0 items-center gap-1.5 rounded-2xl border border-[#DDD8FF] bg-white/95 px-2 py-1.5 shadow-lg shadow-indigo-900/5 backdrop-blur-md">
+        <div className="pointer-events-auto flex w-full min-w-0 items-center gap-1.5 rounded-2xl border border-[#DDD8FF] bg-white/95 px-2 py-1.5 shadow-lg shadow-indigo-900/5 backdrop-blur-md sm:w-auto">
           <button
             type="button"
             onClick={() => navigate('/dashboard')}
@@ -493,7 +493,7 @@ export function BoardPage() {
             onBlur={() => void handleSaveTitle()}
             onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
             readOnly={!canEdit}
-            className="max-w-[130px] truncate rounded-lg bg-transparent px-2 py-1 text-sm font-semibold text-[#1E2235] hover:bg-[#F4F3FF] focus:bg-[#F4F3FF] focus:outline-none sm:max-w-[220px]"
+            className="min-w-0 flex-1 truncate rounded-lg bg-transparent px-2 py-1 text-sm font-semibold text-[#1E2235] hover:bg-[#F4F3FF] focus:bg-[#F4F3FF] focus:outline-none sm:max-w-[220px] sm:flex-initial"
             aria-label="Board title"
           />
 
@@ -586,7 +586,7 @@ export function BoardPage() {
         </div>
 
         {/* Right Floating Pill */}
-        <div className="pointer-events-auto flex items-center gap-2 rounded-2xl border border-[#DDD8FF] bg-white/95 px-2 py-1.5 shadow-lg shadow-indigo-900/5 backdrop-blur-md">
+        <div className="pointer-events-auto flex w-full items-center justify-between gap-1.5 rounded-2xl border border-[#DDD8FF] bg-white/95 px-2 py-1.5 shadow-lg shadow-indigo-900/5 backdrop-blur-md sm:w-auto sm:justify-start sm:gap-2">
           {/* Online participants */}
           <div className="hidden items-center -space-x-1.5 md:flex" title="Online collaborators">
             {collab.participants.slice(0, 5).map((p) => (
