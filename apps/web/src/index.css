@@ -37,12 +37,94 @@ body,
   50% { transform: translateY(-5px) translateX(4px); }
 }
 
+@keyframes mirro-cursor-you {
+  0%, 100% { transform: translate(0px, 0px); }
+  30% { transform: translate(42px, 52px); }
+  65% { transform: translate(118px, 14px); }
+}
+
+@keyframes mirro-cursor-alex {
+  0%, 100% { transform: translate(0px, 0px); }
+  35% { transform: translate(86px, -38px); }
+  70% { transform: translate(152px, -96px); }
+}
+
+@keyframes mirro-cursor-sarah {
+  0%, 100% { transform: translate(0px, 0px); }
+  35% { transform: translate(-22px, -46px); }
+  70% { transform: translate(-84px, -18px); }
+}
+
+@keyframes mirro-sticky-drift-a {
+  0%, 100% { transform: rotate(-3deg) translateY(0px); }
+  50% { transform: rotate(-1.5deg) translateY(-5px); }
+}
+
+@keyframes mirro-sticky-drift-b {
+  0%, 100% { transform: rotate(2deg) translateY(0px); }
+  50% { transform: rotate(3.5deg) translateY(-6px); }
+}
+
+@keyframes mirro-sticky-drift-c {
+  0%, 100% { transform: rotate(-2deg) translateY(0px); }
+  50% { transform: rotate(-0.5deg) translateY(-5px); }
+}
+
+@keyframes mirro-glow-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 4px rgba(254, 243, 199, 0.9), 0 0 18px rgba(245, 158, 11, 0.25);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(254, 243, 199, 0.35), 0 0 30px rgba(245, 158, 11, 0.45);
+    transform: scale(1.05);
+  }
+}
+
+@keyframes mirro-dash-flow {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+
 .animate-mirro-float {
   animation: mirro-float-slow 5.5s ease-in-out infinite;
 }
 
 .animate-mirro-float-alt {
   animation: mirro-float-alt 6.5s ease-in-out infinite;
+}
+
+.animate-mirro-cursor-you {
+  animation: mirro-cursor-you 7.5s ease-in-out infinite;
+}
+
+.animate-mirro-cursor-alex {
+  animation: mirro-cursor-alex 8.5s ease-in-out infinite;
+}
+
+.animate-mirro-cursor-sarah {
+  animation: mirro-cursor-sarah 7s ease-in-out infinite;
+}
+
+.animate-mirro-sticky-a {
+  animation: mirro-sticky-drift-a 5.8s ease-in-out infinite;
+}
+
+.animate-mirro-sticky-b {
+  animation: mirro-sticky-drift-b 6.6s ease-in-out infinite;
+}
+
+.animate-mirro-sticky-c {
+  animation: mirro-sticky-drift-c 6.1s ease-in-out infinite;
+}
+
+.animate-mirro-glow {
+  animation: mirro-glow-pulse 3.2s ease-in-out infinite;
+}
+
+.animate-mirro-dash {
+  stroke-dasharray: 6 6;
+  animation: mirro-dash-flow 1.4s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

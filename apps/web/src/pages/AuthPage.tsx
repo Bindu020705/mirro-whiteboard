@@ -464,52 +464,55 @@ export function AuthPage() {
               {/* Sticky notes & lightbulb diagram */}
               <div className="relative flex-1 p-3">
                 {/* Yellow sticky */}
-                <div className="absolute left-4 top-6 w-[100px] -rotate-3 rounded-lg bg-[#FFE66D] p-2.5 text-[#2C2810] shadow-md">
+                <div className="animate-mirro-sticky-a absolute left-4 top-6 w-[100px] rounded-lg bg-[#FFE66D] p-2.5 text-[#2C2810] shadow-md">
                   <div className="text-xs font-bold leading-tight">Great Ideas!</div>
                   <div className="mt-1 text-[10px] opacity-75">Sprint brainstorm</div>
                 </div>
 
                 {/* Blue sticky */}
-                <div className="absolute bottom-6 left-6 w-[104px] rotate-2 rounded-lg bg-[#BFD8FF] p-2.5 text-[#13294B] shadow-md">
+                <div className="animate-mirro-sticky-b absolute bottom-6 left-6 w-[104px] rounded-lg bg-[#BFD8FF] p-2.5 text-[#13294B] shadow-md">
                   <div className="text-xs font-bold leading-tight">Dream Big ✨</div>
                   <div className="mt-1 text-[10px] opacity-75">Next milestone</div>
                 </div>
 
                 {/* Center Lightbulb + flow arrows */}
                 <div className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center">
-                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-amber-100 text-amber-500 shadow-inner ring-4 ring-amber-50">
+                  <div className="animate-mirro-glow flex h-16 w-16 items-center justify-center rounded-full bg-amber-100 text-amber-500">
                     <Lightbulb className="h-9 w-9" strokeWidth={2.2} />
                   </div>
                 </div>
 
-                {/* Curved connector arrows */}
+                {/* Animated curved connector arrows */}
                 <svg
                   className="pointer-events-none absolute inset-0 h-full w-full"
                   viewBox="0 0 360 280"
                   fill="none"
                 >
                   <path
+                    className="animate-mirro-dash"
                     d="M115 70 C145 50, 175 50, 195 75"
-                    stroke={dark ? '#94A3B8' : '#334155'}
-                    strokeWidth="2"
+                    stroke={dark ? '#A5B4FC' : '#5D4DFF'}
+                    strokeWidth="2.2"
                     strokeLinecap="round"
                   />
                   <path
+                    className="animate-mirro-dash"
                     d="M210 175 C230 165, 245 155, 255 140"
-                    stroke={dark ? '#94A3B8' : '#334155'}
-                    strokeWidth="2"
+                    stroke={dark ? '#A5B4FC' : '#5D4DFF'}
+                    strokeWidth="2.2"
                     strokeLinecap="round"
                   />
                   <path
+                    className="animate-mirro-dash"
                     d="M135 215 C165 225, 200 220, 225 200"
-                    stroke={dark ? '#94A3B8' : '#334155'}
-                    strokeWidth="2"
+                    stroke={dark ? '#A5B4FC' : '#5D4DFF'}
+                    strokeWidth="2.2"
                     strokeLinecap="round"
                   />
                 </svg>
 
                 {/* Pink sticky checklist */}
-                <div className="absolute bottom-9 right-4 w-[106px] -rotate-2 rounded-lg bg-[#F5B7FF] p-2.5 text-[#3B1245] shadow-md">
+                <div className="animate-mirro-sticky-c absolute bottom-9 right-4 w-[106px] rounded-lg bg-[#F5B7FF] p-2.5 text-[#3B1245] shadow-md">
                   <div className="space-y-1 text-[11px] font-semibold">
                     <div className="flex items-center gap-1">
                       <CheckSquare className="h-3 w-3" /> Plan
@@ -525,22 +528,22 @@ export function AuthPage() {
               </div>
             </div>
 
-            {/* Live floating collaborator cursors */}
-            <div className="animate-mirro-float-alt pointer-events-none absolute -top-4 left-24 flex items-center gap-1">
+            {/* Live gliding collaborator cursors */}
+            <div className="animate-mirro-cursor-you pointer-events-none absolute -top-2 left-16 z-10 flex items-center gap-1">
               <MousePointer2 className="h-4 w-4 fill-[#6D4AFF] text-white drop-shadow" />
               <span className="rounded-full bg-[#6D4AFF] px-2.5 py-0.5 text-[10px] font-semibold text-white shadow-md">
                 You
               </span>
             </div>
 
-            <div className="animate-mirro-float pointer-events-none absolute bottom-10 left-3 flex items-center gap-1">
+            <div className="animate-mirro-cursor-alex pointer-events-none absolute bottom-10 left-4 z-10 flex items-center gap-1">
               <MousePointer2 className="h-4 w-4 fill-[#3B82F6] text-white drop-shadow" />
               <span className="rounded-full bg-[#3B82F6] px-2.5 py-0.5 text-[10px] font-semibold text-white shadow-md">
                 Alex
               </span>
             </div>
 
-            <div className="animate-mirro-float-alt pointer-events-none absolute bottom-12 right-3 flex items-center gap-1">
+            <div className="animate-mirro-cursor-sarah pointer-events-none absolute bottom-12 right-4 z-10 flex items-center gap-1">
               <MousePointer2 className="h-4 w-4 fill-[#22C55E] text-white drop-shadow" />
               <span className="rounded-full bg-[#22C55E] px-2.5 py-0.5 text-[10px] font-semibold text-white shadow-md">
                 Sarah
