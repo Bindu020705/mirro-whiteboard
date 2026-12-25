@@ -734,6 +734,144 @@ export function AuthPage() {
         </section>
       </main>
 
+      {/* Footer */}
+      <footer
+        className={`relative z-10 mt-6 border-t backdrop-blur-md transition-colors ${
+          dark
+            ? 'border-white/10 bg-[#0F1020]/70 text-slate-300'
+            : 'border-white/60 bg-white/40 text-[#3B3F5E]'
+        }`}
+      >
+        <div className="mx-auto max-w-[1380px] px-5 py-8 sm:px-8">
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
+            {/* Brand */}
+            <div className="space-y-2.5">
+              <div className="flex items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#6C5BFF] to-[#4E46E5] text-sm font-extrabold text-white shadow-md shadow-indigo-500/25">
+                  M
+                </div>
+                <span className={`text-base font-bold ${dark ? 'text-white' : 'text-[#17182B]'}`}>
+                  Mirro
+                </span>
+              </div>
+              <p className={`max-w-xs text-xs leading-relaxed ${dark ? 'text-slate-400' : 'text-[#555A7A]'}`}>
+                Real-time collaborative whiteboard with an AI Facilitator. Turn ideas into action
+                together.
+              </p>
+            </div>
+
+            {/* Product */}
+            <div>
+              <h4
+                className={`text-xs font-semibold uppercase tracking-wider ${
+                  dark ? 'text-slate-200' : 'text-[#20243D]'
+                }`}
+              >
+                Product
+              </h4>
+              <ul className="mt-3 space-y-2 text-xs">
+                {(['features', 'templates', 'about'] as const).map((tab) => (
+                  <li key={tab}>
+                    <button
+                      type="button"
+                      onClick={() => setInfoTab(tab)}
+                      className={`capitalize transition ${
+                        dark ? 'hover:text-white' : 'hover:text-[#5D4DFF]'
+                      }`}
+                    >
+                      {tab}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Links */}
+            <div>
+              <h4
+                className={`text-xs font-semibold uppercase tracking-wider ${
+                  dark ? 'text-slate-200' : 'text-[#20243D]'
+                }`}
+              >
+                Resources
+              </h4>
+              <ul className="mt-3 space-y-2 text-xs">
+                <li>
+                  <button
+                    type="button"
+                    onClick={switchToRegister}
+                    className={`transition ${dark ? 'hover:text-white' : 'hover:text-[#5D4DFF]'}`}
+                  >
+                    Create an Account
+                  </button>
+                </li>
+                <li>
+                  <a
+                    href="https://github.com/Bindu020705/mirro-whiteboard"
+                    target="_blank"
+                    rel="noreferrer"
+                    className={`transition ${dark ? 'hover:text-white' : 'hover:text-[#5D4DFF]'}`}
+                  >
+                    GitHub Repository
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="https://mirro-api-7lt2.onrender.com/health"
+                    target="_blank"
+                    rel="noreferrer"
+                    className={`transition ${dark ? 'hover:text-white' : 'hover:text-[#5D4DFF]'}`}
+                  >
+                    API Status
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            {/* Built with */}
+            <div>
+              <h4
+                className={`text-xs font-semibold uppercase tracking-wider ${
+                  dark ? 'text-slate-200' : 'text-[#20243D]'
+                }`}
+              >
+                Powered By
+              </h4>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {['React Konva', 'Yjs CRDT', 'MongoDB Atlas', 'Upstash Redis', 'Gemini AI'].map(
+                  (tech) => (
+                    <span
+                      key={tech}
+                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                        dark
+                          ? 'border-white/15 bg-white/5 text-slate-300'
+                          : 'border-white/80 bg-white/70 text-[#3F4362]'
+                      }`}
+                    >
+                      {tech}
+                    </span>
+                  )
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div
+            className={`mt-7 flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-xs ${
+              dark
+                ? 'border-white/10 text-slate-400'
+                : 'border-indigo-900/10 text-[#555A7A]'
+            }`}
+          >
+            <span>© {new Date().getFullYear()} Mirro. Real-time collaboration, simplified.</span>
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              Cloud Deployment Live
+            </span>
+          </div>
+        </div>
+      </footer>
+
       {/* Interactive Features / Templates / About Modal */}
       {infoTab && (
         <div
