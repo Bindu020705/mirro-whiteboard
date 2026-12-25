@@ -545,9 +545,20 @@ boardsRouter.delete(
         throw new HttpError(403, 'Not permitted to delete this comment', 'FORBIDDEN');
       }
 
+      const deletedId = String(comment._id);
       await Comment.deleteMany({
-        $or: [{ _id: comment._id }, { parentId: String(comment._id) }],
+        $or: [{ _id: comment._id }, { parentId: deletedId }],
       });
+
+      // Also clean up notifications referencing the deleted comment
+      await Notification.deleteMany({ commentId: deletedId }).catch(() => {});
+
+      // Broadcast deletion live to every participant on this board
+      void crdtClient.broadcastMeta(String(req.params.boardId), {
+        type: 'comment_deleted',
+        commentId: deletedId,
+      });
+
       res.json({ ok: true });
     } catch (err) {
       next(err);

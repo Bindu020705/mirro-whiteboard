@@ -213,6 +213,17 @@ export function BoardPage() {
           .then((d) => setComments(d.comments))
           .catch(() => {});
       }
+      if (msg.type === 'comment_deleted') {
+        const deletedId = String(msg.commentId ?? '');
+        if (deletedId) {
+          setComments((prev) =>
+            prev.filter((c) => c.id !== deletedId && c.parentId !== deletedId)
+          );
+        }
+        void apiFetch<{ comments: CommentDTO[] }>(`/api/boards/${boardId}/comments`)
+          .then((d) => setComments(d.comments))
+          .catch(() => {});
+      }
       if (msg.type === 'ai_job_update') {
         void apiFetch<{ jobs: AIJobDTO[] }>(`/api/boards/${boardId}/ai-jobs`)
           .then((d) => setAiJobs(d.jobs))
@@ -1236,10 +1247,16 @@ export function BoardPage() {
                           <button
                             type="button"
                             onClick={async () => {
-                              await apiFetch(`/api/boards/${boardId}/comments/${c.id}`, {
-                                method: 'DELETE',
-                              }).catch(() => {});
-                              setComments((prev) => prev.filter((x) => x.id !== c.id));
+                              try {
+                                await apiFetch(`/api/boards/${boardId}/comments/${c.id}`, {
+                                  method: 'DELETE',
+                                });
+                                setComments((prev) =>
+                                  prev.filter((x) => x.id !== c.id && x.parentId !== c.id)
+                                );
+                              } catch (err) {
+                                alert((err as Error).message);
+                              }
                             }}
                             className="mt-1.5 text-[10px] text-[#C2413B] hover:underline"
                           >
