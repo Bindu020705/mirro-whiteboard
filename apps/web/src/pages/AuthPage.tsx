@@ -1,15 +1,81 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Loader2, Sparkles, Users, ShieldCheck } from 'lucide-react';
+import {
+  ArrowRight,
+  CheckSquare,
+  CloudOff,
+  Eye,
+  EyeOff,
+  Infinity as InfinityIcon,
+  LayoutGrid,
+  Lightbulb,
+  Loader2,
+  Lock,
+  Mail,
+  Moon,
+  MousePointer2,
+  Sparkles,
+  Square,
+  Sun,
+  Type,
+  User,
+  X,
+  Zap,
+  Circle,
+  ArrowUpRight,
+} from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
+
+type InfoTab = 'features' | 'templates' | 'about' | null;
+
+const INFO_CONTENT: Record<
+  Exclude<InfoTab, null>,
+  { title: string; subtitle: string; items: Array<{ title: string; desc: string }> }
+> = {
+  features: {
+    title: 'Built for real-time teams',
+    subtitle: 'Everything needed to brainstorm, design, and ship ideas together.',
+    items: [
+      { title: 'Live Yjs CRDT Sync', desc: 'Concurrent editing, live cursors, and zero merge conflicts.' },
+      { title: 'Gemini AI Facilitator', desc: 'Cluster sticky notes, generate editable diagrams, and summarize boards.' },
+      { title: 'Offline-First Editing', desc: 'Local changes persist in IndexedDB and sync automatically on reconnect.' },
+      { title: 'Version History', desc: 'Save named checkpoints, preview older states, and restore safely.' },
+    ],
+  },
+  templates: {
+    title: 'Starter templates',
+    subtitle: 'Launch new boards with editable shapes, sticky notes, and connectors.',
+    items: [
+      { title: 'Brainstorming', desc: 'Collect and group raw team ideas with color-coded sticky notes.' },
+      { title: 'Retrospective', desc: 'Run sprint retros across Went Well, To Improve, and Action Items.' },
+      { title: 'User Journey', desc: 'Map customer stages, touchpoints, pain points, and opportunities.' },
+      { title: 'System Design', desc: 'Start with a ready-made architecture diagram and live connectors.' },
+    ],
+  },
+  about: {
+    title: 'About Mirro',
+    subtitle: 'A full-stack collaborative whiteboard with an asynchronous AI facilitator.',
+    items: [
+      { title: 'Frontend', desc: 'React 18, TypeScript, Vite, Tailwind CSS v4, React Konva, Yjs.' },
+      { title: 'Backend & Realtime', desc: 'Node.js, Express, WebSockets, MongoDB Atlas, Upstash Redis.' },
+      { title: 'AI Worker', desc: 'BullMQ background queue powered by Google Gemini.' },
+      { title: 'Security', desc: 'bcrypt hashing, JWT + refresh-token rotation, server-enforced RBAC.' },
+    ],
+  },
+};
 
 export function AuthPage() {
   const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [dark, setDark] = useState(false);
+  const [infoTab, setInfoTab] = useState<InfoTab>(null);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const emailInputRef = useRef<HTMLInputElement>(null);
 
   const { login, register, loading } = useAuthStore();
   const navigate = useNavigate();
@@ -37,195 +103,693 @@ export function AuthPage() {
     }
   };
 
+  const switchToRegister = () => {
+    setMode('register');
+    setError(null);
+    setTimeout(() => nameInputRef.current?.focus(), 40);
+  };
+
+  const switchToLogin = () => {
+    setMode('login');
+    setError(null);
+    setTimeout(() => emailInputRef.current?.focus(), 40);
+  };
+
   return (
-    <div className="flex min-h-screen bg-[#F7F8FA]">
-      {/* Left branding panel */}
-      <div className="hidden w-1/2 flex-col justify-between bg-[#1E1F2E] p-12 text-white lg:flex">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#5557D9] text-lg font-bold">
-            M
-          </div>
-          <span className="text-xl font-semibold tracking-tight">Mirro</span>
-        </div>
-
-        <div className="max-w-md space-y-6">
-          <h1 className="text-4xl font-semibold leading-tight tracking-tight">
-            Think together on an infinite canvas.
-          </h1>
-          <p className="text-base text-slate-300">
-            Real-time CRDT collaboration, offline editing with automatic merge, version history,
-            and an AI facilitator that organizes ideas and draws editable diagrams.
-          </p>
-
-          <div className="space-y-4 pt-4">
-            <div className="flex items-start gap-3">
-              <div className="rounded-lg bg-white/10 p-2">
-                <Users className="h-5 w-5 text-indigo-300" />
-              </div>
-              <div>
-                <div className="text-sm font-medium">Live presence & Yjs sync</div>
-                <div className="text-xs text-slate-400">
-                  See teammate cursors and edit concurrently without conflicts.
-                </div>
-              </div>
-            </div>
-            <div className="flex items-start gap-3">
-              <div className="rounded-lg bg-white/10 p-2">
-                <Sparkles className="h-5 w-5 text-indigo-300" />
-              </div>
-              <div>
-                <div className="text-sm font-medium">AI Facilitator</div>
-                <div className="text-xs text-slate-400">
-                  Cluster sticky notes, generate editable diagrams, and summarize discussions.
-                </div>
-              </div>
-            </div>
-            <div className="flex items-start gap-3">
-              <div className="rounded-lg bg-white/10 p-2">
-                <ShieldCheck className="h-5 w-5 text-indigo-300" />
-              </div>
-              <div>
-                <div className="text-sm font-medium">Role-based access control</div>
-                <div className="text-xs text-slate-400">
-                  Server-enforced owner, editor, commenter, and viewer permissions.
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <p className="text-xs text-slate-500">Mirro Collaborative Whiteboard</p>
+    <div
+      className={`relative min-h-screen w-full overflow-x-hidden transition-colors duration-300 ${
+        dark
+          ? 'bg-[#0F1020] text-white'
+          : 'bg-gradient-to-br from-[#F4F3FF] via-[#E3E1FF] to-[#C8C3FF] text-[#17182B]'
+      }`}
+    >
+      {/* Decorative glowing orbs & wave layers */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div
+          className={`absolute -left-24 -top-24 h-96 w-96 rounded-full blur-3xl ${
+            dark ? 'bg-indigo-600/25' : 'bg-white/70'
+          }`}
+        />
+        <div
+          className={`absolute left-1/3 top-1/4 h-[520px] w-[520px] -translate-x-1/2 rounded-full blur-3xl ${
+            dark ? 'bg-violet-600/25' : 'bg-[#6F5BFF]/30'
+          }`}
+        />
+        <div
+          className={`absolute -bottom-24 right-0 h-[480px] w-[480px] rounded-full blur-3xl ${
+            dark ? 'bg-blue-600/20' : 'bg-[#8170FF]/35'
+          }`}
+        />
+        {/* Subtle dot accent */}
+        <div
+          className="absolute right-8 top-20 h-32 w-32 opacity-30"
+          style={{
+            backgroundImage: dark
+              ? 'radial-gradient(rgba(255,255,255,0.45) 1.5px, transparent 1.5px)'
+              : 'radial-gradient(rgba(79,70,229,0.5) 1.5px, transparent 1.5px)',
+            backgroundSize: '14px 14px',
+          }}
+        />
+        {/* Sweeping translucent bottom ribbon */}
+        <svg
+          className="absolute bottom-0 left-0 w-full opacity-40"
+          viewBox="0 0 1440 200"
+          preserveAspectRatio="none"
+        >
+          <path
+            d="M0,120 C280,190 520,50 860,115 C1120,165 1290,90 1440,120 L1440,200 L0,200 Z"
+            fill={dark ? 'rgba(99,102,241,0.18)' : 'rgba(255,255,255,0.55)'}
+          />
+          <path
+            d="M0,155 C320,90 660,195 1040,130 C1220,100 1350,145 1440,155 L1440,200 L0,200 Z"
+            fill={dark ? 'rgba(79,70,229,0.2)' : 'rgba(129,112,255,0.22)'}
+          />
+        </svg>
       </div>
 
-      {/* Right form panel */}
-      <div className="flex flex-1 items-center justify-center p-6 sm:p-12">
-        <div className="w-full max-w-md rounded-2xl border border-[#E3E7ED] bg-white p-8 shadow-sm">
-          <div className="mb-6 flex items-center gap-2.5 lg:hidden">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#5557D9] text-base font-bold text-white">
+      {/* Top Navigation */}
+      <header className="relative z-20 mx-auto flex max-w-[1380px] items-center justify-between px-5 py-4 sm:px-8">
+        <div className="flex items-center gap-6">
+          <button
+            type="button"
+            onClick={() => setInfoTab(null)}
+            className="flex items-center gap-2.5 focus:outline-none"
+          >
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#6C5BFF] to-[#4E46E5] text-lg font-extrabold text-white shadow-lg shadow-indigo-500/30">
               M
             </div>
-            <span className="text-lg font-semibold text-[#20242C]">Mirro</span>
+            <span className="text-xl font-bold tracking-tight">Mirro</span>
+          </button>
+
+          <nav
+            className={`hidden items-center gap-1 border-l pl-6 text-sm font-medium md:flex ${
+              dark ? 'border-white/15' : 'border-indigo-900/15'
+            }`}
+          >
+            {(['features', 'templates', 'about'] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setInfoTab((curr) => (curr === tab ? null : tab))}
+                className={`rounded-lg px-3 py-1.5 capitalize transition ${
+                  infoTab === tab
+                    ? dark
+                      ? 'bg-white/15 text-white'
+                      : 'bg-white/75 text-[#4E46E5] shadow-sm'
+                    : dark
+                      ? 'text-slate-300 hover:bg-white/10 hover:text-white'
+                      : 'text-[#2B2E48] hover:bg-white/50'
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
+          </nav>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setDark((d) => !d)}
+            aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+            className={`flex items-center gap-1.5 rounded-full border p-1 transition ${
+              dark
+                ? 'border-white/20 bg-white/10 text-indigo-200'
+                : 'border-white/80 bg-white/60 text-indigo-700 backdrop-blur-md'
+            }`}
+          >
+            <span
+              className={`rounded-full p-1 transition ${
+                !dark ? 'bg-white text-amber-500 shadow-sm' : 'text-slate-400'
+              }`}
+            >
+              <Sun className="h-3.5 w-3.5" />
+            </span>
+            <span
+              className={`rounded-full p-1 transition ${
+                dark ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400'
+              }`}
+            >
+              <Moon className="h-3.5 w-3.5" />
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={switchToRegister}
+            className={`hidden items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition sm:flex ${
+              dark
+                ? 'border-white/20 bg-white/10 text-white hover:bg-white/20'
+                : 'border-white/80 bg-white/70 text-[#4E46E5] shadow-sm backdrop-blur-md hover:bg-white'
+            }`}
+          >
+            Join a Workspace
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </header>
+
+      {/* Main Hero + Preview + Auth Grid */}
+      <main className="relative z-10 mx-auto grid max-w-[1380px] grid-cols-1 items-center gap-8 px-5 pb-12 pt-2 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_380px] lg:gap-6 lg:pt-6 xl:gap-10">
+        {/* Left Hero Column */}
+        <section className="space-y-6">
+          <div
+            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-xs font-medium backdrop-blur-md ${
+              dark
+                ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-200'
+                : 'border-white/80 bg-white/65 text-[#2E3150] shadow-sm'
+            }`}
+          >
+            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            Real-Time Collaboration
           </div>
 
-          <h2 className="text-2xl font-semibold text-[#20242C]">
-            {mode === 'login' ? 'Welcome back' : 'Create your account'}
-          </h2>
-          <p className="mt-1 text-sm text-[#697386]">
-            {mode === 'login'
-              ? 'Sign in to access your workspaces and boards.'
-              : 'Start collaborating with your team in seconds.'}
-          </p>
+          <div>
+            <h1 className="text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl xl:text-[54px]">
+              Think. Plan. Create.
+              <span className="relative mt-1 block bg-gradient-to-r from-[#5D4DFF] via-[#7C5BFF] to-[#9B51E0] bg-clip-text text-transparent">
+                Together.
+                <svg
+                  className="mt-1 h-3 w-48 sm:w-56"
+                  viewBox="0 0 220 14"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M3 10C62 2.5 148 2.5 217 8.5"
+                    stroke="url(#mirro-underline)"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                  />
+                  <defs>
+                    <linearGradient id="mirro-underline" x1="0" y1="0" x2="220" y2="0">
+                      <stop stopColor="#6D5BFF" />
+                      <stop offset="1" stopColor="#A78BFA" />
+                    </linearGradient>
+                  </defs>
+                </svg>
+              </span>
+            </h1>
 
-          {error && (
-            <div
-              role="alert"
-              className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-[#C2413B]"
+            <p
+              className={`mt-4 max-w-md text-sm leading-relaxed sm:text-[15px] ${
+                dark ? 'text-slate-300' : 'text-[#3F4362]'
+              }`}
             >
-              {error}
-            </div>
-          )}
+              Mirro is a real-time collaborative whiteboard with an AI Facilitator. Turn ideas into
+              action — together, anytime, anywhere.
+            </p>
+          </div>
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-            {mode === 'register' && (
+          {/* 3 Feature rows */}
+          <div className="space-y-3.5 pt-1">
+            {[
+              {
+                icon: Zap,
+                title: 'Live Collaboration',
+                desc: 'See changes and cursors instantly',
+              },
+              {
+                icon: Sparkles,
+                title: 'AI Facilitator',
+                desc: 'Cluster, diagram & summarize with Gemini',
+              },
+              {
+                icon: CloudOff,
+                title: 'Offline Support',
+                desc: 'Keep working, even without internet',
+              },
+            ].map(({ icon: Icon, title, desc }) => (
+              <div key={title} className="flex items-center gap-3.5">
+                <div
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border backdrop-blur-md ${
+                    dark
+                      ? 'border-white/15 bg-white/10 text-indigo-300'
+                      : 'border-white/90 bg-white/75 text-[#5D4DFF] shadow-sm'
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                </div>
+                <div>
+                  <div className="text-sm font-semibold">{title}</div>
+                  <div className={`text-xs ${dark ? 'text-slate-400' : 'text-[#555A7A]'}`}>
+                    {desc}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Honest capability bar */}
+          <div
+            className={`inline-flex flex-wrap items-center gap-5 rounded-2xl border px-4 py-3 backdrop-blur-md ${
+              dark
+                ? 'border-white/15 bg-white/5'
+                : 'border-white/80 bg-white/60 shadow-sm'
+            }`}
+          >
+            <div>
+              <div className="text-sm font-bold">10+</div>
+              <div className={`text-[11px] ${dark ? 'text-slate-400' : 'text-[#555A7A]'}`}>
+                Live Editors
+              </div>
+            </div>
+            <div className={`h-7 w-px ${dark ? 'bg-white/15' : 'bg-indigo-900/15'}`} />
+            <div>
+              <div className="text-sm font-bold">Gemini AI</div>
+              <div className={`text-[11px] ${dark ? 'text-slate-400' : 'text-[#555A7A]'}`}>
+                Facilitator
+              </div>
+            </div>
+            <div className={`h-7 w-px ${dark ? 'bg-white/15' : 'bg-indigo-900/15'}`} />
+            <div className="flex items-center gap-1.5">
+              <InfinityIcon className="h-4 w-4 text-[#5D4DFF]" />
               <div>
-                <label htmlFor="name" className="mb-1.5 block text-xs font-medium text-[#20242C]">
-                  Full name
-                </label>
-                <input
-                  id="name"
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Alex Rivera"
-                  className="w-full rounded-lg border border-[#E3E7ED] px-3.5 py-2.5 text-sm text-[#20242C] focus:border-[#5557D9] focus:outline-none focus:ring-2 focus:ring-[#5557D9]/20"
-                />
+                <div className="text-sm font-bold leading-none">Infinite</div>
+                <div className={`text-[11px] ${dark ? 'text-slate-400' : 'text-[#555A7A]'}`}>
+                  Canvas
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Team avatars pill */}
+          <div
+            className={`inline-flex items-center gap-3 rounded-full border py-1.5 pl-2 pr-4 text-xs font-medium backdrop-blur-md ${
+              dark
+                ? 'border-white/15 bg-white/5 text-slate-300'
+                : 'border-white/80 bg-white/55 text-[#3B3F5E]'
+            }`}
+          >
+            <div className="flex -space-x-2">
+              {[
+                { label: 'A', bg: 'bg-indigo-500' },
+                { label: 'S', bg: 'bg-emerald-500' },
+                { label: 'M', bg: 'bg-pink-500' },
+                { label: 'R', bg: 'bg-amber-500' },
+              ].map((p) => (
+                <div
+                  key={p.label}
+                  className={`flex h-6 w-6 items-center justify-center rounded-full border-2 text-[10px] font-bold text-white ${p.bg} ${
+                    dark ? 'border-[#0F1020]' : 'border-white'
+                  }`}
+                >
+                  {p.label}
+                </div>
+              ))}
+            </div>
+            <span>Collaborate with your team in real time</span>
+          </div>
+        </section>
+
+        {/* Center Interactive Floating Whiteboard Preview */}
+        <section className="relative hidden min-h-[430px] items-center justify-center lg:flex">
+          {/* Floating AI Summary Card */}
+          <div
+            className={`animate-mirro-float absolute -top-2 right-2 z-20 w-52 rounded-2xl border p-3 shadow-xl backdrop-blur-xl ${
+              dark
+                ? 'border-white/20 bg-[#1B1D36]/90 text-white'
+                : 'border-white bg-white/85 text-[#1F233A]'
+            }`}
+          >
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#5D4DFF]">
+              <Sparkles className="h-3.5 w-3.5" />
+              AI Summary
+            </div>
+            <p className={`mt-1 text-[11px] ${dark ? 'text-slate-300' : 'text-[#555A7A]'}`}>
+              Key points: 3 themes found...
+            </p>
+          </div>
+
+          {/* Tilted Mini Whiteboard Window */}
+          <div
+            className={`relative w-full max-w-[440px] -rotate-2 rounded-3xl border p-3 shadow-2xl shadow-indigo-900/20 backdrop-blur-xl transition-transform duration-500 hover:rotate-0 ${
+              dark ? 'border-white/20 bg-[#191B30]/95' : 'border-white bg-white/90'
+            }`}
+          >
+            {/* Window dots */}
+            <div className="mb-2 flex items-center gap-1.5 px-1">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#FF5F56]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#FFBD2E]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#27C93F]" />
+            </div>
+
+            <div
+              className={`relative flex h-[280px] overflow-hidden rounded-2xl border ${
+                dark
+                  ? 'border-white/10 bg-[#14162A]'
+                  : 'border-[#E6E8F2] bg-[#FAFBFD]'
+              }`}
+              style={{
+                backgroundImage: dark
+                  ? 'radial-gradient(rgba(255,255,255,0.08) 1px, transparent 1px)'
+                  : 'radial-gradient(#DFE3EE 1px, transparent 1px)',
+                backgroundSize: '18px 18px',
+              }}
+            >
+              {/* Mini vertical toolbar */}
+              <div
+                className={`flex w-10 flex-col items-center justify-center gap-3 border-r py-3 ${
+                  dark ? 'border-white/10 bg-white/5 text-slate-300' : 'border-[#EAECEF] bg-white/90 text-[#4B5066]'
+                }`}
+              >
+                <MousePointer2 className="h-3.5 w-3.5 text-[#5D4DFF]" />
+                <Square className="h-3.5 w-3.5" />
+                <Type className="h-3.5 w-3.5" />
+                <ArrowUpRight className="h-3.5 w-3.5" />
+                <Circle className="h-3.5 w-3.5" />
+                <LayoutGrid className="h-3.5 w-3.5" />
+              </div>
+
+              {/* Sticky notes & lightbulb diagram */}
+              <div className="relative flex-1 p-3">
+                {/* Yellow sticky */}
+                <div className="absolute left-4 top-6 w-[100px] -rotate-3 rounded-lg bg-[#FFE66D] p-2.5 text-[#2C2810] shadow-md">
+                  <div className="text-xs font-bold leading-tight">Great Ideas!</div>
+                  <div className="mt-1 text-[10px] opacity-75">Sprint brainstorm</div>
+                </div>
+
+                {/* Blue sticky */}
+                <div className="absolute bottom-6 left-6 w-[104px] rotate-2 rounded-lg bg-[#BFD8FF] p-2.5 text-[#13294B] shadow-md">
+                  <div className="text-xs font-bold leading-tight">Dream Big ✨</div>
+                  <div className="mt-1 text-[10px] opacity-75">Next milestone</div>
+                </div>
+
+                {/* Center Lightbulb + flow arrows */}
+                <div className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-amber-100 text-amber-500 shadow-inner ring-4 ring-amber-50">
+                    <Lightbulb className="h-9 w-9" strokeWidth={2.2} />
+                  </div>
+                </div>
+
+                {/* Curved connector arrows */}
+                <svg
+                  className="pointer-events-none absolute inset-0 h-full w-full"
+                  viewBox="0 0 360 280"
+                  fill="none"
+                >
+                  <path
+                    d="M115 70 C145 50, 175 50, 195 75"
+                    stroke={dark ? '#94A3B8' : '#334155'}
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M210 175 C230 165, 245 155, 255 140"
+                    stroke={dark ? '#94A3B8' : '#334155'}
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M135 215 C165 225, 200 220, 225 200"
+                    stroke={dark ? '#94A3B8' : '#334155'}
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+
+                {/* Pink sticky checklist */}
+                <div className="absolute bottom-9 right-4 w-[106px] -rotate-2 rounded-lg bg-[#F5B7FF] p-2.5 text-[#3B1245] shadow-md">
+                  <div className="space-y-1 text-[11px] font-semibold">
+                    <div className="flex items-center gap-1">
+                      <CheckSquare className="h-3 w-3" /> Plan
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <CheckSquare className="h-3 w-3" /> Design
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <CheckSquare className="h-3 w-3" /> Launch
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Live floating collaborator cursors */}
+            <div className="animate-mirro-float-alt pointer-events-none absolute -top-4 left-24 flex items-center gap-1">
+              <MousePointer2 className="h-4 w-4 fill-[#6D4AFF] text-white drop-shadow" />
+              <span className="rounded-full bg-[#6D4AFF] px-2.5 py-0.5 text-[10px] font-semibold text-white shadow-md">
+                You
+              </span>
+            </div>
+
+            <div className="animate-mirro-float pointer-events-none absolute bottom-10 left-3 flex items-center gap-1">
+              <MousePointer2 className="h-4 w-4 fill-[#3B82F6] text-white drop-shadow" />
+              <span className="rounded-full bg-[#3B82F6] px-2.5 py-0.5 text-[10px] font-semibold text-white shadow-md">
+                Alex
+              </span>
+            </div>
+
+            <div className="animate-mirro-float-alt pointer-events-none absolute bottom-12 right-3 flex items-center gap-1">
+              <MousePointer2 className="h-4 w-4 fill-[#22C55E] text-white drop-shadow" />
+              <span className="rounded-full bg-[#22C55E] px-2.5 py-0.5 text-[10px] font-semibold text-white shadow-md">
+                Sarah
+              </span>
+            </div>
+          </div>
+
+          {/* Caption accent */}
+          <div
+            className={`absolute bottom-2 left-10 -rotate-3 font-serif text-lg italic tracking-wide ${
+              dark ? 'text-indigo-200/80' : 'text-[#2D2F5E]'
+            }`}
+          >
+            Build Better Together ↗
+          </div>
+        </section>
+
+        {/* Right Glassmorphic Auth Card */}
+        <section className="w-full">
+          <div
+            className={`mx-auto w-full max-w-[380px] rounded-3xl border p-7 shadow-2xl shadow-indigo-900/15 backdrop-blur-xl ${
+              dark
+                ? 'border-white/15 bg-[#191B30]/85 text-white'
+                : 'border-white/90 bg-white/80 text-[#1B1E32]'
+            }`}
+          >
+            {/* Card Logo Badge */}
+            <div className="flex flex-col items-center text-center">
+              <div className="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#6C5BFF] to-[#4E46E5] text-xl font-extrabold text-white shadow-lg shadow-indigo-500/35">
+                M
+                <Sparkles className="absolute -right-2.5 -top-2 h-4 w-4 text-[#6C5BFF]" />
+              </div>
+
+              <h2 className="mt-4 text-2xl font-bold tracking-tight">
+                {mode === 'login' ? 'Welcome back!' : 'Create your account'}
+              </h2>
+              <p className={`mt-1 text-xs ${dark ? 'text-slate-400' : 'text-[#626884]'}`}>
+                {mode === 'login'
+                  ? 'Sign in to access your workspaces and boards.'
+                  : 'Start collaborating with your team in seconds.'}
+              </p>
+            </div>
+
+            {error && (
+              <div
+                role="alert"
+                className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-[#C2413B]"
+              >
+                {error}
               </div>
             )}
 
-            <div>
-              <label htmlFor="email" className="mb-1.5 block text-xs font-medium text-[#20242C]">
-                Email address
-              </label>
-              <input
-                id="email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@company.com"
-                className="w-full rounded-lg border border-[#E3E7ED] px-3.5 py-2.5 text-sm text-[#20242C] focus:border-[#5557D9] focus:outline-none focus:ring-2 focus:ring-[#5557D9]/20"
-              />
-            </div>
+            <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
+              {mode === 'register' && (
+                <div>
+                  <label htmlFor="name" className="sr-only">
+                    Full name
+                  </label>
+                  <div className="relative">
+                    <User
+                      className={`pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 ${
+                        dark ? 'text-slate-400' : 'text-[#7C829D]'
+                      }`}
+                    />
+                    <input
+                      ref={nameInputRef}
+                      id="name"
+                      type="text"
+                      required
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Full name"
+                      className={`w-full rounded-xl border py-2.5 pl-10 pr-3.5 text-sm transition focus:outline-none focus:ring-2 focus:ring-[#5D4DFF]/30 ${
+                        dark
+                          ? 'border-white/15 bg-white/5 text-white placeholder:text-slate-400 focus:border-[#7C5BFF]'
+                          : 'border-[#E2E5F1] bg-white text-[#1B1E32] placeholder:text-[#8E94AE] focus:border-[#5D4DFF]'
+                      }`}
+                    />
+                  </div>
+                </div>
+              )}
 
-            <div>
-              <label htmlFor="password" className="mb-1.5 block text-xs font-medium text-[#20242C]">
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={mode === 'register' ? 'At least 8 characters' : '••••••••'}
-                  className="w-full rounded-lg border border-[#E3E7ED] px-3.5 py-2.5 pr-10 text-sm text-[#20242C] focus:border-[#5557D9] focus:outline-none focus:ring-2 focus:ring-[#5557D9]/20"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#697386] hover:text-[#20242C]"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
+              <div>
+                <label htmlFor="email" className="sr-only">
+                  Email address
+                </label>
+                <div className="relative">
+                  <Mail
+                    className={`pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 ${
+                      dark ? 'text-slate-400' : 'text-[#7C829D]'
+                    }`}
+                  />
+                  <input
+                    ref={emailInputRef}
+                    id="email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@company.com"
+                    className={`w-full rounded-xl border py-2.5 pl-10 pr-3.5 text-sm transition focus:outline-none focus:ring-2 focus:ring-[#5D4DFF]/30 ${
+                      dark
+                        ? 'border-white/15 bg-white/5 text-white placeholder:text-slate-400 focus:border-[#7C5BFF]'
+                        : 'border-[#E2E5F1] bg-white text-[#1B1E32] placeholder:text-[#8E94AE] focus:border-[#5D4DFF]'
+                    }`}
+                  />
+                </div>
               </div>
+
+              <div>
+                <label htmlFor="password" className="sr-only">
+                  Password
+                </label>
+                <div className="relative">
+                  <Lock
+                    className={`pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 ${
+                      dark ? 'text-slate-400' : 'text-[#7C829D]'
+                    }`}
+                  />
+                  <input
+                    id="password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={mode === 'register' ? 'At least 8 characters' : 'Enter your password'}
+                    className={`w-full rounded-xl border py-2.5 pl-10 pr-10 text-sm transition focus:outline-none focus:ring-2 focus:ring-[#5D4DFF]/30 ${
+                      dark
+                        ? 'border-white/15 bg-white/5 text-white placeholder:text-slate-400 focus:border-[#7C5BFF]'
+                        : 'border-[#E2E5F1] bg-white text-[#1B1E32] placeholder:text-[#8E94AE] focus:border-[#5D4DFF]'
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className={`absolute right-3 top-1/2 -translate-y-1/2 transition ${
+                      dark
+                        ? 'text-slate-400 hover:text-white'
+                        : 'text-[#7C829D] hover:text-[#1B1E32]'
+                    }`}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#5B4DFF] via-[#6D4AFF] to-[#874BFF] px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/30 transition hover:brightness-105 disabled:opacity-60"
+              >
+                {loading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Sparkles className="h-4 w-4" />
+                )}
+                <span>{mode === 'login' ? 'Sign in' : 'Create account'}</span>
+                {!loading && <ArrowRight className="h-4 w-4" />}
+              </button>
+            </form>
+
+            <div className="mt-5 flex items-center gap-3">
+              <div className={`h-px flex-1 ${dark ? 'bg-white/15' : 'bg-[#E3E6F2]'}`} />
+              <span className={`text-[11px] ${dark ? 'text-slate-400' : 'text-[#7C829D]'}`}>
+                {mode === 'login' ? 'New to Mirro?' : 'Already joined?'}
+              </span>
+              <div className={`h-px flex-1 ${dark ? 'bg-white/15' : 'bg-[#E3E6F2]'}`} />
             </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#5557D9] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#4446C2] disabled:opacity-60"
-            >
-              {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-              {mode === 'login' ? 'Sign in' : 'Create account'}
-            </button>
-          </form>
-
-          <div className="mt-6 text-center text-sm text-[#697386]">
-            {mode === 'login' ? (
-              <>
-                Don&apos;t have an account?{' '}
+            <div className="mt-4 text-center text-xs">
+              {mode === 'login' ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    setMode('register');
-                    setError(null);
-                  }}
-                  className="font-medium text-[#5557D9] hover:underline"
+                  onClick={switchToRegister}
+                  className="font-semibold text-[#5D4DFF] hover:underline"
                 >
                   Create one
                 </button>
-              </>
-            ) : (
-              <>
-                Already have an account?{' '}
+              ) : (
                 <button
                   type="button"
-                  onClick={() => {
-                    setMode('login');
-                    setError(null);
-                  }}
-                  className="font-medium text-[#5557D9] hover:underline"
+                  onClick={switchToLogin}
+                  className="font-semibold text-[#5D4DFF] hover:underline"
                 >
                   Sign in
                 </button>
-              </>
-            )}
+              )}
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* Interactive Features / Templates / About Modal */}
+      {infoTab && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
+          onClick={() => setInfoTab(null)}
+        >
+          <div
+            className={`w-full max-w-lg rounded-2xl border p-6 shadow-2xl ${
+              dark
+                ? 'border-white/15 bg-[#181A2E] text-white'
+                : 'border-[#E3E7ED] bg-white text-[#1B1E32]'
+            }`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h3 className="text-lg font-bold">{INFO_CONTENT[infoTab].title}</h3>
+                <p className={`mt-1 text-xs ${dark ? 'text-slate-400' : 'text-[#626884]'}`}>
+                  {INFO_CONTENT[infoTab].subtitle}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInfoTab(null)}
+                aria-label="Close"
+                className={`rounded-lg p-1.5 ${
+                  dark ? 'hover:bg-white/10' : 'hover:bg-slate-100'
+                }`}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {INFO_CONTENT[infoTab].items.map((item) => (
+                <div
+                  key={item.title}
+                  className={`rounded-xl border p-3 ${
+                    dark
+                      ? 'border-white/10 bg-white/5'
+                      : 'border-[#E8ECF4] bg-[#F8F9FD]'
+                  }`}
+                >
+                  <div className="text-xs font-semibold">{item.title}</div>
+                  <div
+                    className={`mt-1 text-[11px] leading-relaxed ${
+                      dark ? 'text-slate-400' : 'text-[#5E647D]'
+                    }`}
+                  >
+                    {item.desc}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

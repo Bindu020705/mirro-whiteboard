@@ -27,6 +27,24 @@ body,
   background-size: 24px 24px;
 }
 
+@keyframes mirro-float-slow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-7px); }
+}
+
+@keyframes mirro-float-alt {
+  0%, 100% { transform: translateY(0px) translateX(0px); }
+  50% { transform: translateY(-5px) translateX(4px); }
+}
+
+.animate-mirro-float {
+  animation: mirro-float-slow 5.5s ease-in-out infinite;
+}
+
+.animate-mirro-float-alt {
+  animation: mirro-float-alt 6.5s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
