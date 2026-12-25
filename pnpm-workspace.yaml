@@ -1,3 +1,11 @@
 packages:
   - 'apps/*'
   - 'packages/*'
+
+onlyBuiltDependencies:
+  - core-js
+  - esbuild
+  - msgpackr-extract
+
+ignoredBuiltDependencies:
+  - mongodb-memory-server
