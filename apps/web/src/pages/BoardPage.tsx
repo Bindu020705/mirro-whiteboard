@@ -31,6 +31,7 @@ import {
   RotateCcw,
   Save,
   X,
+  Plus,
 } from 'lucide-react';
 import {
   canEditBoard,
@@ -51,6 +52,7 @@ import { useAuthStore } from '../store/useAuthStore';
 import { useBoardCollab, type SyncStatus } from '../hooks/useBoardCollab';
 import { CanvasStage, type CanvasTool } from '../components/CanvasStage';
 import { ShareModal } from '../components/ShareModal';
+import { ToolsDrawer, buildTeamPack } from '../components/ToolsDrawer';
 
 const STICKY_COLORS = ['#FEF08A', '#BFDBFE', '#BBF7D0', '#FBCFE8', '#FED7AA', '#DDD6FE'];
 
@@ -115,6 +117,8 @@ export function BoardPage() {
   const [panelTab, setPanelTab] = useState<'ai' | 'comments' | 'history' | null>('ai');
   const [showShare, setShowShare] = useState(false);
   const [showExport, setShowExport] = useState(false);
+  const [showToolsDrawer, setShowToolsDrawer] = useState(false);
+  const aiPollTimersRef = useRef<number[]>([]);
 
   // Comments
   const [comments, setComments] = useState<CommentDTO[]>([]);
@@ -346,28 +350,57 @@ export function BoardPage() {
     }
   };
 
+  // Cleanup any active AI job polling intervals on unmount
+  useEffect(() => {
+    return () => {
+      aiPollTimersRef.current.forEach((id) => clearInterval(id));
+      aiPollTimersRef.current = [];
+    };
+  }, []);
+
+  // Silently wake the Render free-tier worker when opening the AI panel
+  useEffect(() => {
+    if (panelTab !== 'ai') return;
+    if (typeof window !== 'undefined' && window.location.hostname.endsWith('onrender.com')) {
+      fetch('https://mirro-worker.onrender.com/health', { mode: 'no-cors' }).catch(() => {});
+    }
+  }, [panelTab]);
+
   const triggerAIJob = async (payload: Record<string, unknown>) => {
     setAiBusy(true);
     setAiError(null);
     try {
+      // Gently wake free-tier worker before queueing job
+      if (typeof window !== 'undefined' && window.location.hostname.endsWith('onrender.com')) {
+        fetch('https://mirro-worker.onrender.com/health', { mode: 'no-cors' }).catch(() => {});
+      }
       const res = await apiFetch<{ job: AIJobDTO }>(`/api/boards/${boardId}/ai-jobs`, {
         method: 'POST',
         body: JSON.stringify(payload),
       });
       setAiJobs((prev) => [res.job, ...prev]);
-      // Poll briefly if WS meta doesn't arrive
+
+      // Tracked poll with automatic cleanup & max timeout so UI never leaks/lags
       const jobId = res.job.id;
+      const startedAt = Date.now();
       const poll = window.setInterval(async () => {
+        if (Date.now() - startedAt > 90_000) {
+          clearInterval(poll);
+          return;
+        }
         try {
           const check = await apiFetch<{ job: AIJobDTO }>(`/api/ai-jobs/${jobId}`);
           setAiJobs((prev) => prev.map((j) => (j.id === jobId ? check.job : j)));
           if (check.job.status === 'completed' || check.job.status === 'failed') {
             clearInterval(poll);
+            aiPollTimersRef.current = aiPollTimersRef.current.filter((id) => id !== poll);
           }
         } catch {
           clearInterval(poll);
+          aiPollTimersRef.current = aiPollTimersRef.current.filter((id) => id !== poll);
         }
-      }, 2000);
+      }, 2500);
+      aiPollTimersRef.current.push(poll);
     } catch (err) {
       setAiError((err as Error).message);
     } finally {
@@ -582,7 +615,44 @@ export function BoardPage() {
               </button>
             );
           })}
+          <div className="my-0.5 h-px bg-[#E3E7ED]" />
+          <button
+            type="button"
+            onClick={() => setShowToolsDrawer((v) => !v)}
+            title="More tools & search"
+            aria-label="More tools"
+            className={`flex h-9 w-9 items-center justify-center rounded-lg transition ${
+              showToolsDrawer
+                ? 'bg-[#EEF2FF] text-[#5557D9]'
+                : 'text-[#475569] hover:bg-[#F3F4F6]'
+            }`}
+          >
+            <Plus className="h-4 w-4" />
+          </button>
         </aside>
+
+        {showToolsDrawer && (
+          <ToolsDrawer
+            canEdit={canEdit}
+            activeTool={tool}
+            onSelectTool={setTool}
+            onOpenPanel={setPanelTab}
+            onExport={(fmt) => {
+              if (fmt === 'png') exportStageAsPNG(stageRef.current, board?.title ?? 'mirro-board');
+              else if (fmt === 'svg') exportObjectsAsSVG(collab.objects, board?.title ?? 'mirro-board');
+              else exportStageAsPDF(stageRef.current, board?.title ?? 'mirro-board');
+            }}
+            onInsertPack={(packId) => {
+              const cx = Math.round(-stagePos.x / scale + 120);
+              const cy = Math.round(-stagePos.y / scale + 100);
+              const items = buildTeamPack(packId, cx, cy);
+              for (const obj of items) {
+                collab.createObject({ ...obj, createdBy: user?.id ?? 'local' });
+              }
+            }}
+            onClose={() => setShowToolsDrawer(false)}
+          />
+        )}
 
         {/* Contextual Selection Toolbar */}
         {canEdit && selectedObjects.length > 0 && (
@@ -839,6 +909,12 @@ export function BoardPage() {
                               {job.status} {job.status === 'processing' ? `${job.progress}%` : ''}
                             </span>
                           </div>
+                          {job.status === 'queued' && (
+                            <p className="mt-1 flex items-center gap-1.5 text-[11px] text-[#697386]">
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                              Waiting for AI worker (may take ~15–30s if waking)...
+                            </p>
+                          )}
                           {job.error && (
                             <p className="mt-1 text-[11px] text-[#C2413B]">{job.error}</p>
                           )}
