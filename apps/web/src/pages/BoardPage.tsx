@@ -51,6 +51,7 @@ import { useBoardCollab, type SyncStatus } from '../hooks/useBoardCollab';
 import { CanvasStage, type CanvasBgMode, type CanvasTool } from '../components/CanvasStage';
 import { ShareModal } from '../components/ShareModal';
 import { ToolsDrawer, buildTeamPack } from '../components/ToolsDrawer';
+import { CollabToolsButton } from '../components/CollabToolsMenu';
 
 const STICKY_COLORS = ['#FEF08A', '#BFDBFE', '#BBF7D0', '#FBCFE8', '#FED7AA', '#DDD6FE'];
 
@@ -650,6 +651,9 @@ export function BoardPage() {
               </div>
             )}
           </div>
+
+          {/* Reactions, Laser Pointer, Timer & Note */}
+          <CollabToolsButton boardId={boardId} />
 
           {/* Export */}
           <div className="relative">
