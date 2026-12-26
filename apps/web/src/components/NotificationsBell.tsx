@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Bell, CheckCheck } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Bell, CheckCheck, ExternalLink } from 'lucide-react';
 import type { NotificationDTO } from '@mirro/shared';
 import { apiFetch } from '../lib/api';
 
 export function NotificationsBell() {
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationDTO[]>([]);
   const [loading, setLoading] = useState(false);
@@ -59,8 +61,8 @@ export function NotificationsBell() {
 
       {open && (
         <>
-          <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-11 z-40 w-80 overflow-hidden rounded-xl border border-[#E3E7ED] bg-white shadow-lg">
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div className="absolute right-0 top-11 z-50 w-80 overflow-hidden rounded-2xl border border-[#DDD8FF] bg-white shadow-2xl shadow-indigo-900/15">
             <div className="flex items-center justify-between border-b border-[#E3E7ED] px-4 py-3">
               <span className="text-sm font-semibold text-[#20242C]">Notifications</span>
               {unread > 0 && (
@@ -84,23 +86,57 @@ export function NotificationsBell() {
                 </div>
               )}
               {items.map((n) => (
-                <button
+                <div
                   key={n.id}
-                  type="button"
-                  onClick={() => void markRead(n.id)}
-                  className={`block w-full border-b border-[#F1F3F6] px-4 py-3 text-left transition hover:bg-[#F7F8FA] ${
-                    n.read ? 'bg-white' : 'bg-[#EEF2FF]/60'
+                  onClick={() => {
+                    void markRead(n.id);
+                    if (n.boardId) {
+                      setOpen(false);
+                      navigate(`/board/${n.boardId}`);
+                    }
+                  }}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      void markRead(n.id);
+                      if (n.boardId) {
+                        setOpen(false);
+                        navigate(`/board/${n.boardId}`);
+                      }
+                    }
+                  }}
+                  className={`block w-full cursor-pointer border-b border-[#F1F3F6] px-4 py-3 text-left transition hover:bg-[#F7F8FA] ${
+                    n.read ? 'bg-white' : 'bg-[#EEF2FF]/70'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-[#20242C]">{n.title}</span>
-                    {!n.read && <span className="h-2 w-2 rounded-full bg-[#5557D9]" />}
+                    {!n.read && <span className="h-2 w-2 shrink-0 rounded-full bg-[#5557D9]" />}
                   </div>
-                  <p className="mt-1 text-xs text-[#697386]">{n.message}</p>
-                  <span className="mt-1 block text-[10px] text-[#94A3B8]">
-                    {new Date(n.createdAt).toLocaleString()}
-                  </span>
-                </button>
+                  <p className="mt-1 text-xs text-[#5B5F7B]">{n.message}</p>
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <span className="text-[10px] text-[#94A3B8]">
+                      {new Date(n.createdAt).toLocaleString()}
+                    </span>
+                    {n.boardId && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void markRead(n.id);
+                          setOpen(false);
+                          navigate(`/board/${n.boardId}`);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#EEF2FF] px-2.5 py-1 text-[11px] font-semibold text-[#5557D9] transition hover:bg-[#5557D9] hover:text-white"
+                      >
+                        View
+                        <ExternalLink className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+                </div>
               ))}
             </div>
           </div>

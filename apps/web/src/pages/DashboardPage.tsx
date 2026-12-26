@@ -466,7 +466,7 @@ export function DashboardPage() {
 
       {/* Main */}
       <main className="relative z-10 flex-1 overflow-y-auto">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/70 bg-white/60 px-6 py-4 backdrop-blur-md">
+        <header className="relative z-40 flex flex-wrap items-center justify-between gap-4 border-b border-white/70 bg-white/60 px-6 py-4 backdrop-blur-md">
           <div>
             <h1 className="text-xl font-bold tracking-tight text-[#17182B]">
               {activeWorkspace?.name ?? 'Your Workspaces'}
