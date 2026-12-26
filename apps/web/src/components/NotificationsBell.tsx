@@ -62,7 +62,7 @@ export function NotificationsBell() {
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-11 z-50 w-80 overflow-hidden rounded-2xl border border-[#DDD8FF] bg-white shadow-2xl shadow-indigo-900/15">
+          <div className="fixed right-3 top-16 z-50 w-80 max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-[#DDD8FF] bg-white shadow-2xl shadow-indigo-900/15 sm:absolute sm:right-0 sm:top-11">
             <div className="flex items-center justify-between border-b border-[#E3E7ED] px-4 py-3">
               <span className="text-sm font-semibold text-[#20242C]">Notifications</span>
               {unread > 0 && (

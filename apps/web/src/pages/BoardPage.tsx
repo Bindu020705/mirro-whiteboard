@@ -131,7 +131,7 @@ export function BoardPage() {
   const didInitialFitRef = useRef(false);
   const objectsRef = useRef<BoardObject[]>([]);
 
-  const [panelTab, setPanelTab] = useState<'ai' | 'comments' | 'tasks' | 'history' | null>('ai');
+  const [panelTab, setPanelTab] = useState<'ai' | 'comments' | 'tasks' | 'history' | null>(null);
   const [showShare, setShowShare] = useState(false);
   const [showExport, setShowExport] = useState(false);
   const [showBoardMenu, setShowBoardMenu] = useState(false);
@@ -745,22 +745,10 @@ export function BoardPage() {
     };
   }, []);
 
-  // Silently wake the Render free-tier worker when opening the AI panel
-  useEffect(() => {
-    if (panelTab !== 'ai') return;
-    if (typeof window !== 'undefined' && window.location.hostname.endsWith('onrender.com')) {
-      fetch('https://mirro-worker.onrender.com/health', { mode: 'no-cors' }).catch(() => {});
-    }
-  }, [panelTab]);
-
   const triggerAIJob = async (payload: Record<string, unknown>) => {
     setAiBusy(true);
     setAiError(null);
     try {
-      // Gently wake free-tier worker before queueing job
-      if (typeof window !== 'undefined' && window.location.hostname.endsWith('onrender.com')) {
-        fetch('https://mirro-worker.onrender.com/health', { mode: 'no-cors' }).catch(() => {});
-      }
       const res = await apiFetch<{ job: AIJobDTO }>(`/api/boards/${boardId}/ai-jobs`, {
         method: 'POST',
         body: JSON.stringify(payload),
@@ -1491,7 +1479,7 @@ export function BoardPage() {
 
         {/* Presentation Mode Notice (e.g., no frames yet) */}
         {presentationNotice && (
-          <div className="pointer-events-auto fixed left-1/2 top-[76px] z-40 flex -translate-x-1/2 items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-900 shadow-lg">
+          <div className="pointer-events-auto fixed left-1/2 top-32 z-40 flex max-w-[92vw] -translate-x-1/2 items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-900 shadow-lg lg:top-[78px]">
             <span>{presentationNotice}</span>
             <button
               type="button"
@@ -1656,7 +1644,7 @@ export function BoardPage() {
               onClick={() => setPanelTab(null)}
               aria-hidden="true"
             />
-            <aside className="fixed bottom-3 right-3 top-28 z-40 flex w-[calc(100vw-24px)] max-w-[340px] flex-col overflow-hidden rounded-2xl border border-[#DDD8FF] bg-white/98 shadow-2xl shadow-indigo-900/15 backdrop-blur-md sm:bottom-4 sm:right-4 sm:top-[72px] sm:w-80">
+            <aside className="fixed bottom-3 right-3 top-32 z-40 flex w-[calc(100vw-24px)] max-w-[340px] flex-col overflow-hidden rounded-2xl border border-[#DDD8FF] bg-white/98 shadow-2xl shadow-indigo-900/15 backdrop-blur-md sm:bottom-4 sm:right-4 sm:top-28 sm:w-80 lg:top-[76px]">
             <div className="flex items-center justify-between border-b border-[#E3E7ED] px-4 py-3">
               <h2 className="text-sm font-semibold text-[#20242C]">
                 {panelTab === 'ai'
