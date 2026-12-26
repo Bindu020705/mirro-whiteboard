@@ -138,6 +138,9 @@ export const createAIJobSchema = z.discriminatedUnion('type', [
     type: z.literal('board_summary'),
     writeToBoard: z.boolean().optional(),
   }),
+  z.object({
+    type: z.literal('critique_design'),
+  }),
 ]);
 
 // Strict validation schemas for LLM structured outputs
@@ -197,6 +200,21 @@ export const aiSummaryOutputSchema = z.object({
     )
     .max(30),
   openQuestions: z.array(z.string().trim().min(1).max(400)).max(20),
+});
+
+export const aiCritiqueOutputSchema = z.object({
+  summary: z.string().trim().min(1).max(1200),
+  findings: z
+    .array(
+      z.object({
+        objectId: z.string().max(120).nullable().optional(),
+        severity: z.enum(['info', 'warning', 'critical']).default('info'),
+        category: z.string().trim().min(1).max(60).default('Architecture'),
+        comment: z.string().trim().min(1).max(1200),
+      })
+    )
+    .min(1)
+    .max(12),
 });
 
 export const createVersionSchema = z.object({

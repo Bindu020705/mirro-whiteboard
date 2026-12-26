@@ -19,6 +19,20 @@ const AIJobSchema = new Schema(
 );
 const AIJob = mongoose.models.AIJob || mongoose.model('AIJob', AIJobSchema);
 
+const CommentSchema = new Schema(
+  {
+    boardId: { type: String, required: true, index: true },
+    objectId: { type: String, default: null },
+    parentId: { type: String, default: null },
+    authorId: { type: String, required: true },
+    authorName: { type: String, required: true },
+    body: { type: String, required: true },
+    mentions: { type: [String], default: [] },
+  },
+  { timestamps: true, collection: 'comments' }
+);
+const Comment = mongoose.models.Comment || mongoose.model('Comment', CommentSchema);
+
 async function notifyRealtime(boardId: string, payload: Record<string, unknown>) {
   await fetch(
     `${config.realtimeInternalUrl.replace(/\/$/, '')}/internal/boards/${encodeURIComponent(boardId)}/broadcast`,
@@ -46,7 +60,7 @@ async function start() {
         jobId: string;
         boardId: string;
         requestedBy: string;
-        type: 'cluster_stickies' | 'text_to_diagram' | 'board_summary';
+        type: 'cluster_stickies' | 'text_to_diagram' | 'board_summary' | 'critique_design';
         input: Record<string, unknown>;
       };
 
@@ -59,16 +73,35 @@ async function start() {
       });
 
       try {
-        const result = await processAIJobPayload(data, async (pct) => {
-          await AIJob.updateOne({ _id: data.jobId }, { $set: { progress: pct } });
-          await job.updateProgress(pct);
-          await notifyRealtime(data.boardId, {
-            type: 'ai_job_update',
-            jobId: data.jobId,
-            status: 'processing',
-            progress: pct,
-          });
-        });
+        const result = await processAIJobPayload(
+          data,
+          async (pct) => {
+            await AIJob.updateOne({ _id: data.jobId }, { $set: { progress: pct } });
+            await job.updateProgress(pct);
+            await notifyRealtime(data.boardId, {
+              type: 'ai_job_update',
+              jobId: data.jobId,
+              status: 'processing',
+              progress: pct,
+            });
+          },
+          async (entry) => {
+            const created = await Comment.create({
+              boardId: data.boardId,
+              objectId: entry.objectId ?? null,
+              parentId: null,
+              authorId: 'mirro-ai',
+              authorName: 'Mirro AI',
+              body: entry.body,
+              mentions: [],
+            });
+            await notifyRealtime(data.boardId, {
+              type: 'comment_created',
+              commentId: String(created._id),
+              objectId: entry.objectId ?? null,
+            });
+          }
+        );
 
         await AIJob.updateOne(
           { _id: data.jobId },

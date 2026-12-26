@@ -462,6 +462,11 @@ export function BoardPage() {
           if (check.job.status === 'completed' || check.job.status === 'failed') {
             clearInterval(poll);
             aiPollTimersRef.current = aiPollTimersRef.current.filter((id) => id !== poll);
+            if (check.job.status === 'completed' && check.job.type === 'critique_design') {
+              void apiFetch<{ comments: CommentDTO[] }>(`/api/boards/${boardId}/comments`)
+                .then((d) => setComments(d.comments))
+                .catch(() => {});
+            }
           }
         } catch {
           clearInterval(poll);
@@ -1172,6 +1177,30 @@ export function BoardPage() {
                     </button>
                   </div>
 
+                  {/* Critique my system design (Bonus feature) */}
+                  <div className="rounded-xl border border-[#DDD8FF] bg-[#F8F7FF] p-3.5">
+                    <h3 className="text-xs font-semibold text-[#20242C]">
+                      Critique My System Design
+                    </h3>
+                    <p className="mt-1 text-xs text-[#697386]">
+                      AI reviews your diagram for scaling, reliability &amp; security gaps and
+                      leaves real comments on your shapes.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={aiBusy || collab.objects.length === 0}
+                      onClick={() =>
+                        void triggerAIJob({
+                          type: 'critique_design',
+                        })
+                      }
+                      className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-[#5B4DFF] to-[#7C5BFF] px-3 py-2 text-xs font-semibold text-white shadow-sm hover:brightness-105 disabled:opacity-50"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5" />
+                      Critique design &amp; comment
+                    </button>
+                  </div>
+
                   {/* Recent AI Jobs */}
                   {aiJobs.length > 0 && (
                     <div className="space-y-2 pt-2">
@@ -1220,6 +1249,20 @@ export function BoardPage() {
                                     ))}
                                   </ul>
                                 )}
+                              </div>
+                            )}
+                          {job.status === 'completed' &&
+                            job.type === 'critique_design' &&
+                            job.result && (
+                              <div className="mt-2 space-y-1.5 border-t border-[#E3E7ED] pt-2 text-[11px] text-[#20242C]">
+                                <p>{String((job.result as { summary?: string }).summary ?? '')}</p>
+                                <button
+                                  type="button"
+                                  onClick={() => setPanelTab('comments')}
+                                  className="font-semibold text-[#5B4DFF] hover:underline"
+                                >
+                                  View {Number((job.result as { commentsAdded?: number }).commentsAdded ?? 0)} AI review comments →
+                                </button>
                               </div>
                             )}
                         </div>

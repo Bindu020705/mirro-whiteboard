@@ -146,7 +146,11 @@ export interface NotificationDTO {
   createdAt: string;
 }
 
-export type AIJobType = 'cluster_stickies' | 'text_to_diagram' | 'board_summary';
+export type AIJobType =
+  | 'cluster_stickies'
+  | 'text_to_diagram'
+  | 'board_summary'
+  | 'critique_design';
 export type AIJobStatus = 'queued' | 'processing' | 'completed' | 'failed';
 
 export interface AIJobDTO {
@@ -222,6 +226,16 @@ export interface AISummaryOutput {
     priority?: 'low' | 'medium' | 'high';
   }>;
   openQuestions: string[];
+}
+
+export interface AICritiqueOutput {
+  summary: string;
+  findings: Array<{
+    objectId?: string | null;
+    severity: 'info' | 'warning' | 'critical';
+    category: string;
+    comment: string;
+  }>;
 }
 
 export type TemplateId = 'blank' | 'brainstorming' | 'retrospective' | 'user_journey' | 'system_design';
