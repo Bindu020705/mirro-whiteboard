@@ -64,6 +64,7 @@ export function VoiceToSticky({
   const [createdCount, setCreatedCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [showBar, setShowBar] = useState(false);
+  const [manualText, setManualText] = useState('');
 
   const recRef = useRef<SpeechRecognitionLike | null>(null);
   const countRef = useRef(0);
@@ -155,8 +156,14 @@ export function VoiceToSticky({
         if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
           setError('Microphone access was denied. Please allow mic permission in your browser.');
           stopListening();
+        } else if (ev.error === 'network') {
+          setError(
+            'Cloud speech is unavailable in this browser/network (open in Google Chrome or Edge for live mic). You can type an idea below to add a sticky note right now.'
+          );
+          stopListening();
         } else if (ev.error !== 'no-speech' && ev.error !== 'aborted') {
           setError(`Voice error: ${ev.error}`);
+          stopListening();
         }
       };
 
@@ -267,7 +274,44 @@ export function VoiceToSticky({
           </div>
 
           {error ? (
-            <p className="rounded-lg bg-red-50 px-2.5 py-2 text-[11px] text-[#C2413B]">{error}</p>
+            <div className="space-y-2">
+              <p className="rounded-lg bg-amber-50 px-2.5 py-2 text-[11px] leading-relaxed text-amber-900">
+                {error}
+              </p>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!manualText.trim()) return;
+                  dropSticky(manualText);
+                  setManualText('');
+                }}
+                className="flex gap-1.5"
+              >
+                <input
+                  type="text"
+                  value={manualText}
+                  onChange={(e) => setManualText(e.target.value)}
+                  placeholder="Type an idea to drop as a sticky..."
+                  className="min-w-0 flex-1 rounded-lg border border-[#E3E7ED] px-2.5 py-1.5 text-xs focus:border-[#5B4DFF] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#5B4DFF] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#493CE6]"
+                >
+                  <Plus className="h-3 w-3" />
+                  Add
+                </button>
+              </form>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => startListening()}
+                  className="text-[11px] font-semibold text-[#5B4DFF] hover:underline"
+                >
+                  Retry mic
+                </button>
+              </div>
+            </div>
           ) : (
             <p className="min-h-[20px] text-xs italic text-[#475569]">
               {interim
