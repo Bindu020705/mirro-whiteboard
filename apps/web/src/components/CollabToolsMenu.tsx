@@ -48,6 +48,26 @@ export function CollabToolsButton({
   const [bursts, setBursts] = useState<FloatingBurst[]>([]);
   const burstIdRef = useRef(0);
   const laserDotRef = useRef<HTMLDivElement>(null);
+  const menuWrapRef = useRef<HTMLDivElement>(null);
+
+  // Close menu when clicking anywhere outside (works even inside backdrop-blur header pills)
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (menuWrapRef.current && !menuWrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
 
   // Countdown timer loop
   useEffect(() => {
@@ -117,7 +137,7 @@ export function CollabToolsButton({
 
   return (
     <>
-      <div className="relative">
+      <div ref={menuWrapRef} className="relative">
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
@@ -133,9 +153,7 @@ export function CollabToolsButton({
         </button>
 
         {open && (
-          <>
-            <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
-            <div className="absolute right-0 top-10 z-40 w-60 overflow-hidden rounded-2xl border border-[#DDD8FF] bg-white p-2 shadow-xl shadow-indigo-900/10">
+          <div className="absolute right-0 top-10 z-40 w-60 overflow-hidden rounded-2xl border border-[#DDD8FF] bg-white p-2 shadow-xl shadow-indigo-900/10">
               {/* Emoji reactions row */}
               <div className="flex items-center justify-between gap-1 border-b border-[#F1F3F6] px-1 pb-2.5 pt-1">
                 {REACTIONS.map((emoji) => (
@@ -208,7 +226,6 @@ export function CollabToolsButton({
                 </button>
               </div>
             </div>
-          </>
         )}
       </div>
 

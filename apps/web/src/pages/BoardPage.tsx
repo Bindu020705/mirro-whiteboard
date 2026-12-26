@@ -119,6 +119,8 @@ export function BoardPage() {
   const [scale, setScale] = useState(1);
   const stageRef = useRef<Konva.Stage | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const boardMenuWrapRef = useRef<HTMLDivElement>(null);
+  const exportMenuWrapRef = useRef<HTMLDivElement>(null);
   const didInitialFitRef = useRef(false);
   const objectsRef = useRef<BoardObject[]>([]);
 
@@ -392,6 +394,32 @@ export function BoardPage() {
   const handleZoomToFit = () => {
     fitObjectsToView(collab.objects);
   };
+
+  // Close header dropdowns on click anywhere outside (works despite backdrop-blur stacking context)
+  useEffect(() => {
+    if (!showBoardMenu && !showExport) return;
+    const onPointerDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (showBoardMenu && boardMenuWrapRef.current && !boardMenuWrapRef.current.contains(target)) {
+        setShowBoardMenu(false);
+      }
+      if (showExport && exportMenuWrapRef.current && !exportMenuWrapRef.current.contains(target)) {
+        setShowExport(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowBoardMenu(false);
+        setShowExport(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showBoardMenu, showExport]);
 
   // Keep latest objects accessible to resize listener without re-subscribing
   useEffect(() => {
@@ -702,7 +730,7 @@ export function BoardPage() {
           />
 
           {/* More Board Actions Menu (Select All / Delete All / Zoom / Save) */}
-          <div className="relative">
+          <div ref={boardMenuWrapRef} className="relative">
             <button
               type="button"
               onClick={() => setShowBoardMenu((v) => !v)}
@@ -717,9 +745,7 @@ export function BoardPage() {
               <MoreVertical className="h-4 w-4" />
             </button>
             {showBoardMenu && (
-              <>
-                <div className="fixed inset-0 z-30" onClick={() => setShowBoardMenu(false)} />
-                <div className="absolute left-0 top-10 z-40 w-56 rounded-2xl border border-[#DDD8FF] bg-white p-1.5 shadow-xl shadow-indigo-900/10">
+              <div className="absolute left-0 top-10 z-40 w-56 rounded-2xl border border-[#DDD8FF] bg-white p-1.5 shadow-xl shadow-indigo-900/10">
                   {canEdit && (
                     <button
                       type="button"
@@ -848,7 +874,6 @@ export function BoardPage() {
                     ))}
                   </div>
                 </div>
-              </>
             )}
           </div>
 
@@ -937,7 +962,7 @@ export function BoardPage() {
           />
 
           {/* Export */}
-          <div className="relative">
+          <div ref={exportMenuWrapRef} className="relative">
             <button
               type="button"
               onClick={() => setShowExport((v) => !v)}
@@ -947,9 +972,7 @@ export function BoardPage() {
               <span className="hidden sm:inline">Export</span>
             </button>
             {showExport && (
-              <>
-                <div className="fixed inset-0 z-30" onClick={() => setShowExport(false)} />
-                <div className="absolute right-0 top-10 z-40 w-40 rounded-xl border border-[#DDD8FF] bg-white p-1.5 shadow-lg">
+              <div className="absolute right-0 top-10 z-40 w-40 rounded-xl border border-[#DDD8FF] bg-white p-1.5 shadow-lg">
                   <button
                     type="button"
                     onClick={() => {
@@ -981,7 +1004,6 @@ export function BoardPage() {
                     Export as PDF
                   </button>
                 </div>
-              </>
             )}
           </div>
 
