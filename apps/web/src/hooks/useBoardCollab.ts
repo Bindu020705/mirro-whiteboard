@@ -32,6 +32,13 @@ export interface LiveReaction {
   ts: number;
 }
 
+export interface RemoteViewport {
+  x: number;
+  y: number;
+  scale: number;
+  timestamp: number;
+}
+
 const COLORS = ['#5557D9', '#E11D48', '#059669', '#D97706', '#7C3AED', '#0284C7', '#DB2777'];
 
 export interface UseBoardCollabOptions {
@@ -56,6 +63,7 @@ export function useBoardCollab({
   const [canRedo, setCanRedo] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [liveReactions, setLiveReactions] = useState<LiveReaction[]>([]);
+  const [remoteViewports, setRemoteViewports] = useState<Record<string, RemoteViewport>>({});
   const seenReactionsRef = useRef<Set<string>>(new Set());
 
   const docRef = useRef<Y.Doc | null>(null);
@@ -126,9 +134,16 @@ export function useBoardCollab({
     const updateParticipants = () => {
       const list: PresenceState[] = [];
       const newReactions: LiveReaction[] = [];
+      const viewports: Record<string, RemoteViewport> = {};
       const now = Date.now();
       awareness.getStates().forEach((st) => {
-        if (st.user) list.push(st.user as PresenceState);
+        if (st.user) {
+          const u = st.user as PresenceState;
+          list.push(u);
+          if (st.viewport) {
+            viewports[u.userId] = st.viewport as RemoteViewport;
+          }
+        }
         const rx = st.reaction as LiveReaction | undefined;
         if (
           rx &&
@@ -141,6 +156,7 @@ export function useBoardCollab({
         }
       });
       setParticipants(list);
+      setRemoteViewports(viewports);
       if (newReactions.length > 0) {
         setLiveReactions((prev) => [...prev, ...newReactions].slice(-8));
         const ids = new Set(newReactions.map((r) => r.id));
@@ -373,6 +389,21 @@ export function useBoardCollab({
     aw.setLocalStateField('user', { ...current, selection });
   }, []);
 
+  const updateViewport = useCallback((viewport: Omit<RemoteViewport, 'timestamp'>) => {
+    const aw = awarenessRef.current;
+    if (!aw) return;
+    if (!Number.isFinite(viewport.x) || !Number.isFinite(viewport.y) || !Number.isFinite(viewport.scale)) {
+      return;
+    }
+    const clampedScale = Math.min(4, Math.max(0.15, viewport.scale));
+    aw.setLocalStateField('viewport', {
+      x: viewport.x,
+      y: viewport.y,
+      scale: clampedScale,
+      timestamp: Date.now(),
+    } satisfies RemoteViewport);
+  }, []);
+
   const sendReaction = useCallback((emoji: string) => {
     const aw = awarenessRef.current;
     if (!aw) return;
@@ -407,11 +438,13 @@ export function useBoardCollab({
     canRedo,
     errorMsg,
     liveReactions,
+    remoteViewports,
     createObject,
     updateObject,
     deleteObjects,
     updateCursor,
     updateSelection,
+    updateViewport,
     sendReaction,
     undo,
     redo,

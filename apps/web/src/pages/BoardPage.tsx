@@ -131,6 +131,13 @@ export function BoardPage() {
   const [showToolsDrawer, setShowToolsDrawer] = useState(false);
   const [viewOnlyLock, setViewOnlyLock] = useState(false);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [followingUserId, setFollowingUserId] = useState<string | null>(null);
+  const lastBroadcastViewportRef = useRef<{ x: number; y: number; scale: number; ts: number }>({
+    x: 0,
+    y: 0,
+    scale: 1,
+    ts: 0,
+  });
   const [bgMode, setBgMode] = useState<CanvasBgMode>(() => {
     try {
       const saved = localStorage.getItem('mirro_canvas_bg_v1');
@@ -425,6 +432,70 @@ export function BoardPage() {
   useEffect(() => {
     objectsRef.current = collab.objects;
   }, [collab.objects]);
+
+  // Follow-Me Mode: publish local viewport throttled (never while following — prevents feedback loop)
+  useEffect(() => {
+    if (followingUserId) return;
+    const now = Date.now();
+    const last = lastBroadcastViewportRef.current;
+    const moved = Math.hypot(stagePos.x - last.x, stagePos.y - last.y);
+    const zoomed = Math.abs(scale - last.scale);
+    if (now - last.ts < 40) return;
+    if (moved < 2 && zoomed < 0.005) return;
+    lastBroadcastViewportRef.current = { x: stagePos.x, y: stagePos.y, scale, ts: now };
+    collab.updateViewport({ x: stagePos.x, y: stagePos.y, scale });
+  }, [stagePos.x, stagePos.y, scale, followingUserId, collab.updateViewport]);
+
+  // Follow-Me Mode: auto-stop if target disconnects or leaves the board
+  const followingParticipant = followingUserId
+    ? collab.participants.find((p) => p.userId === followingUserId) ?? null
+    : null;
+  useEffect(() => {
+    if (!followingUserId) return;
+    const exists = collab.participants.some((p) => p.userId === followingUserId);
+    if (!exists) setFollowingUserId(null);
+  }, [followingUserId, collab.participants]);
+
+  // Follow-Me Mode: Esc stops following
+  useEffect(() => {
+    if (!followingUserId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFollowingUserId(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [followingUserId]);
+
+  // Follow-Me Mode: smoothly lerp local viewport toward target's remote awareness viewport
+  useEffect(() => {
+    if (!followingUserId) return;
+    const target = collab.remoteViewports[followingUserId];
+    if (!target) return;
+    if (!Number.isFinite(target.x) || !Number.isFinite(target.y) || !Number.isFinite(target.scale)) {
+      return;
+    }
+    const safeScale = Math.min(4, Math.max(0.15, target.scale));
+    let rafId = 0;
+    const step = () => {
+      setScale((prev) => {
+        const next = prev + (safeScale - prev) * 0.25;
+        return Math.abs(safeScale - next) < 0.002 ? safeScale : next;
+      });
+      setStagePos((prev) => {
+        const nx = prev.x + (target.x - prev.x) * 0.25;
+        const ny = prev.y + (target.y - prev.y) * 0.25;
+        if (Math.abs(target.x - nx) < 0.8 && Math.abs(target.y - ny) < 0.8) {
+          return { x: target.x, y: target.y };
+        }
+        rafId = requestAnimationFrame(step);
+        return { x: nx, y: ny };
+      });
+    };
+    rafId = requestAnimationFrame(step);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [followingUserId, collab.remoteViewports]);
 
   // Auto-fit once on initial load when existing objects arrive
   useEffect(() => {
@@ -886,18 +957,39 @@ export function BoardPage() {
 
         {/* Right Floating Pill */}
         <div className="pointer-events-auto flex w-full flex-wrap items-center justify-between gap-1.5 rounded-2xl border border-[#DDD8FF] bg-white/95 px-2 py-1.5 shadow-lg shadow-indigo-900/5 backdrop-blur-md lg:w-auto lg:shrink-0 lg:flex-nowrap lg:justify-start lg:gap-2">
-          {/* Online participants */}
-          <div className="hidden items-center -space-x-1.5 md:flex" title="Online collaborators">
-            {collab.participants.slice(0, 5).map((p) => (
-              <div
-                key={p.userId}
-                style={{ backgroundColor: p.color }}
-                title={`${p.name} (${p.role})`}
-                className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white text-[11px] font-semibold text-white"
-              >
-                {p.name.charAt(0).toUpperCase()}
-              </div>
-            ))}
+          {/* Online participants (click any teammate to Follow their live viewport) */}
+          <div className="hidden items-center -space-x-1.5 md:flex" title="Click a collaborator to follow their view">
+            {collab.participants.slice(0, 5).map((p) => {
+              const isSelf = p.userId === user?.id;
+              const isFollowing = followingUserId === p.userId;
+              return (
+                <button
+                  key={p.userId}
+                  type="button"
+                  disabled={isSelf}
+                  onClick={() => {
+                    if (isSelf) return;
+                    setFollowingUserId(isFollowing ? null : p.userId);
+                  }}
+                  style={{ backgroundColor: p.color }}
+                  title={
+                    isSelf
+                      ? `${p.name} (you)`
+                      : isFollowing
+                        ? `Stop following ${p.name}`
+                        : `Follow ${p.name}'s view`
+                  }
+                  aria-label={isSelf ? p.name : isFollowing ? `Stop following ${p.name}` : `Follow ${p.name}`}
+                  className={`flex h-7 w-7 items-center justify-center rounded-full border-2 text-[11px] font-semibold text-white transition ${
+                    isFollowing
+                      ? 'z-10 scale-110 border-[#5B4DFF] ring-2 ring-[#5B4DFF]/40'
+                      : 'border-white hover:z-10 hover:scale-105'
+                  } ${isSelf ? 'cursor-default' : 'cursor-pointer'}`}
+                >
+                  {p.name.charAt(0).toUpperCase()}
+                </button>
+              );
+            })}
             {collab.participants.length > 5 && (
               <div className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-slate-200 text-[10px] font-semibold text-slate-700">
                 +{collab.participants.length - 5}
@@ -1198,8 +1290,14 @@ export function BoardPage() {
             scale={scale}
             commentCounts={commentCounts}
             stageRef={stageRef}
-            onStagePosChange={setStagePos}
-            onScaleChange={setScale}
+            onStagePosChange={(pos) => {
+              if (followingUserId) setFollowingUserId(null);
+              setStagePos(pos);
+            }}
+            onScaleChange={(s) => {
+              if (followingUserId) setFollowingUserId(null);
+              setScale(s);
+            }}
             onSelect={(ids) => {
               setSelectedIds(ids);
               collab.updateSelection(ids);
@@ -1210,6 +1308,26 @@ export function BoardPage() {
             onToolUsed={() => setTool('select')}
           />
         </div>
+
+        {/* Follow-Me Active Banner */}
+        {followingParticipant && (
+          <div className="pointer-events-auto fixed left-1/2 top-[72px] z-30 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-[#5B4DFF]/40 bg-white/95 px-4 py-1.5 shadow-xl shadow-indigo-900/10 backdrop-blur-md">
+            <span
+              className="h-2.5 w-2.5 animate-pulse rounded-full"
+              style={{ backgroundColor: followingParticipant.color }}
+            />
+            <span className="text-xs font-semibold text-[#1E2235]">
+              Following {followingParticipant.name}
+            </span>
+            <button
+              type="button"
+              onClick={() => setFollowingUserId(null)}
+              className="rounded-full bg-[#EEF2FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#5B4DFF] transition hover:bg-[#5B4DFF] hover:text-white"
+            >
+              Stop
+            </button>
+          </div>
+        )}
 
         {/* Bottom Controls */}
         <div className="absolute bottom-4 left-4 z-20 flex items-center gap-1 rounded-xl border border-[#E3E7ED] bg-white p-1 shadow-md">
