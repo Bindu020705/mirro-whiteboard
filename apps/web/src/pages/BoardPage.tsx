@@ -44,6 +44,7 @@ import {
   type AISummaryOutput,
   type BoardDTO,
   type BoardMemberDTO,
+  type BoardObject,
   type BoardVersionDTO,
   type CommentDTO,
   type Role,
@@ -118,6 +119,8 @@ export function BoardPage() {
   const [scale, setScale] = useState(1);
   const stageRef = useRef<Konva.Stage | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const didInitialFitRef = useRef(false);
+  const objectsRef = useRef<BoardObject[]>([]);
 
   const [panelTab, setPanelTab] = useState<'ai' | 'comments' | 'history' | null>('ai');
   const [showShare, setShowShare] = useState(false);
@@ -333,27 +336,74 @@ export function BoardPage() {
     }
   };
 
-  const handleZoomToFit = () => {
-    if (collab.objects.length === 0) {
+  const fitObjectsToView = (objs: BoardObject[]) => {
+    if (objs.length === 0) {
       setScale(1);
-      setStagePos({ x: 80, y: 60 });
+      setStagePos({ x: 80, y: 80 });
       return;
     }
-    const minX = Math.min(...collab.objects.map((o) => o.x));
-    const minY = Math.min(...collab.objects.map((o) => o.y));
-    const maxX = Math.max(...collab.objects.map((o) => o.x + o.w));
-    const maxY = Math.max(...collab.objects.map((o) => o.y + o.h));
-    const bw = Math.max(200, maxX - minX + 120);
-    const bh = Math.max(200, maxY - minY + 120);
-    const vw = window.innerWidth - (panelTab ? 360 : 40);
-    const vh = window.innerHeight - 100;
-    const nextScale = Math.min(1.2, Math.max(0.2, Math.min(vw / bw, vh / bh)));
+    const minX = Math.min(...objs.map((o) => o.x));
+    const minY = Math.min(...objs.map((o) => o.y));
+    const maxX = Math.max(...objs.map((o) => o.x + o.w));
+    const maxY = Math.max(...objs.map((o) => o.y + o.h));
+    const padX = window.innerWidth < 640 ? 40 : 120;
+    const padY = 120;
+    const bw = Math.max(180, maxX - minX + padX);
+    const bh = Math.max(180, maxY - minY + padY);
+    const rightPanelOffset = panelTab && window.innerWidth >= 1024 ? 360 : 0;
+    const leftBarOffset = window.innerWidth < 640 ? 24 : 76;
+    const topOffset = window.innerWidth < 1024 ? 116 : 76;
+    const bottomOffset = 68;
+    const vw = Math.max(240, window.innerWidth - rightPanelOffset - leftBarOffset);
+    const vh = Math.max(220, window.innerHeight - topOffset - bottomOffset);
+    const nextScale = Math.min(1.15, Math.max(0.18, Math.min(vw / bw, vh / bh)));
     setScale(nextScale);
     setStagePos({
-      x: (vw - bw * nextScale) / 2 - (minX - 60) * nextScale,
-      y: (vh - bh * nextScale) / 2 - (minY - 60) * nextScale,
+      x: leftBarOffset + (vw - (maxX - minX) * nextScale) / 2 - minX * nextScale,
+      y: topOffset + (vh - (maxY - minY) * nextScale) / 2 - minY * nextScale,
     });
   };
+
+  const handleZoomToFit = () => {
+    fitObjectsToView(collab.objects);
+  };
+
+  // Keep latest objects accessible to resize listener without re-subscribing
+  useEffect(() => {
+    objectsRef.current = collab.objects;
+  }, [collab.objects]);
+
+  // Auto-fit once on initial load when existing objects arrive
+  useEffect(() => {
+    if (didInitialFitRef.current || collab.objects.length === 0) return;
+    didInitialFitRef.current = true;
+    fitObjectsToView(collab.objects);
+  }, [collab.objects]);
+
+  // Auto-adjust objects when viewport resizes (e.g., opening/closing DevTools Inspect or mobile rotation)
+  useEffect(() => {
+    let lastW = window.innerWidth;
+    let lastH = window.innerHeight;
+    let timer: number | undefined;
+    const onResize = () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      if (Math.abs(w - lastW) < 24 && Math.abs(h - lastH) < 24) return;
+      lastW = w;
+      lastH = h;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (objectsRef.current.length > 0) {
+          fitObjectsToView(objectsRef.current);
+        }
+      }, 120);
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.clearTimeout(timer);
+    };
+  }, [panelTab]);
 
   const handleDuplicate = () => {
     for (const obj of selectedObjects) {
