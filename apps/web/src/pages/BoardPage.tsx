@@ -55,6 +55,7 @@ import { CanvasStage, type CanvasBgMode, type CanvasTool } from '../components/C
 import { ShareModal } from '../components/ShareModal';
 import { ToolsDrawer, buildTeamPack } from '../components/ToolsDrawer';
 import { CollabToolsButton } from '../components/CollabToolsMenu';
+import { VoiceToSticky } from '../components/VoiceToSticky';
 
 const STICKY_COLORS = ['#FEF08A', '#BFDBFE', '#BBF7D0', '#FBCFE8', '#FED7AA', '#DDD6FE'];
 
@@ -742,6 +743,15 @@ export function BoardPage() {
               <span className="hidden sm:inline">Locked</span>
             </button>
           )}
+
+          {/* Voice to Sticky Notes (Bonus feature — live Yjs sync & undoable) */}
+          <VoiceToSticky
+            disabled={!canEdit}
+            stagePos={stagePos}
+            scale={scale}
+            userId={user?.id ?? 'local'}
+            onCreateSticky={collab.createObject}
+          />
 
           {/* Reactions, Laser Pointer, Timer & Note */}
           <CollabToolsButton boardId={boardId} />
