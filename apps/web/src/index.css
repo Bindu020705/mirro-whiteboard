@@ -210,6 +210,25 @@ body,
   animation: mirro-fade-up 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes mirro-sparkle-pop {
+  0% {
+    opacity: 0.95;
+    transform: translate3d(var(--sx, 0px), var(--sy, 0px), 0) scale(0.35) rotate(0deg);
+  }
+  45% {
+    opacity: 1;
+    transform: translate3d(calc(var(--sx, 0px) + var(--dx, 0px) * 0.5), calc(var(--sy, 0px) + var(--dy, 0px) * 0.5), 0) scale(1.05) rotate(35deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(var(--sx, 0px) + var(--dx, 0px)), calc(var(--sy, 0px) + var(--dy, 0px)), 0) scale(0.1) rotate(75deg);
+  }
+}
+
+.mirro-sparkle-run {
+  animation: mirro-sparkle-pop 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
