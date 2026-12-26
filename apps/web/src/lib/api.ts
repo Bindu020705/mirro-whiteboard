@@ -64,3 +64,34 @@ export function getWsBaseUrl(): string {
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   return `${protocol}//${window.location.host}/ws`;
 }
+
+let refreshInFlight: Promise<string | null> | null = null;
+
+/**
+ * Attempts to silently rotate the expired JWT access token using the HttpOnly refresh cookie.
+ * Deduplicates concurrent calls so multiple tabs/reconnect loops don't trigger token reuse errors.
+ */
+export async function refreshAccessToken(): Promise<string | null> {
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = (async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      if (!res.ok) return null;
+      const data = (await res.json().catch(() => ({}))) as { token?: string };
+      if (data.token) {
+        setStoredToken(data.token);
+        return data.token;
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+  return refreshInFlight;
+}

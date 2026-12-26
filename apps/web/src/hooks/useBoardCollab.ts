@@ -15,7 +15,7 @@ import {
   type PresenceState,
   type Role,
 } from '@mirro/shared';
-import { getStoredToken, getWsBaseUrl } from '../lib/api';
+import { getStoredToken, getWsBaseUrl, refreshAccessToken } from '../lib/api';
 
 const MSG_SYNC = 0;
 const MSG_AWARENESS = 1;
@@ -171,6 +171,7 @@ export function useBoardCollab({
     let destroyed = false;
     let reconnectTimer: number | null = null;
     let retryDelay = 800;
+    let consecutiveFailures = 0;
 
     const sendRaw = (data: Uint8Array) => {
       const ws = wsRef.current;
@@ -240,6 +241,7 @@ export function useBoardCollab({
 
       ws.onopen = () => {
         retryDelay = 800;
+        consecutiveFailures = 0;
         setErrorMsg(null);
         setStatus('syncing');
 
@@ -305,12 +307,27 @@ export function useBoardCollab({
         }
       };
 
-      ws.onclose = () => {
+      ws.onclose = (ev) => {
         if (destroyed) return;
+        consecutiveFailures += 1;
         setStatus(navigator.onLine ? 'reconnecting' : 'offline');
+        const shouldRefresh =
+          !shareToken &&
+          (ev.code === 4401 ||
+            ev.code === 4001 ||
+            ev.code === 1008 ||
+            consecutiveFailures === 1 ||
+            consecutiveFailures % 3 === 0);
+
         reconnectTimer = window.setTimeout(() => {
-          retryDelay = Math.min(retryDelay * 1.5, 10_000);
-          connect();
+          void (async () => {
+            if (shouldRefresh && navigator.onLine) {
+              await refreshAccessToken();
+            }
+            if (destroyed) return;
+            retryDelay = Math.min(retryDelay * 1.4, 5_000);
+            connect();
+          })();
         }, retryDelay);
       };
 
@@ -320,15 +337,28 @@ export function useBoardCollab({
     };
 
     const handleOnline = () => {
+      retryDelay = 800;
       setStatus('reconnecting');
-      connect();
+      void refreshAccessToken().finally(() => {
+        if (!destroyed) connect();
+      });
     };
     const handleOffline = () => {
       setStatus('offline');
       wsRef.current?.close();
     };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine) {
+        const ws = wsRef.current;
+        if (!ws || ws.readyState === WebSocket.CLOSED) {
+          retryDelay = 800;
+          connect();
+        }
+      }
+    };
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
+    document.addEventListener('visibilitychange', handleVisibility);
 
     connect();
 
@@ -336,6 +366,7 @@ export function useBoardCollab({
       destroyed = true;
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
+      document.removeEventListener('visibilitychange', handleVisibility);
       if (reconnectTimer) clearTimeout(reconnectTimer);
       doc.off('update', onDocUpdate);
       awareness.off('update', onAwarenessUpdate);
