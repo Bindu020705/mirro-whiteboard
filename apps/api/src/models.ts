@@ -206,7 +206,7 @@ const AIJobSchema = new Schema<IAIJob>(
     requestedBy: { type: String, required: true },
     type: {
       type: String,
-      enum: ['cluster_stickies', 'text_to_diagram', 'board_summary'],
+      enum: ['cluster_stickies', 'text_to_diagram', 'board_summary', 'critique_design'],
       required: true,
     },
     status: {
