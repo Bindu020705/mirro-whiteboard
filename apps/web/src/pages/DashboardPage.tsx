@@ -364,14 +364,36 @@ export function DashboardPage() {
   const activeRoleConfig = ROLE_CONFIG[selectedRole];
 
   return (
-    <div className="flex min-h-screen bg-[#F7F8FA]">
+    <div className="relative flex min-h-screen overflow-x-hidden bg-gradient-to-br from-[#F4F3FF] via-[#E8E6FF] to-[#D4CFFF] text-[#17182B]">
+      {/* Soft floating ambient orbs matching Sign-in page (pure radial gradients — zero blur lag) */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div
+          className="animate-mirro-float absolute -left-20 -top-20 h-[420px] w-[420px] rounded-full"
+          style={{
+            background: 'radial-gradient(circle, rgba(255,255,255,0.72) 0%, transparent 70%)',
+          }}
+        />
+        <div
+          className="animate-mirro-float-alt absolute left-1/3 top-1/4 h-[520px] w-[520px] -translate-x-1/2 rounded-full"
+          style={{
+            background: 'radial-gradient(circle, rgba(111,91,255,0.2) 0%, transparent 70%)',
+          }}
+        />
+        <div
+          className="animate-mirro-float absolute -bottom-24 right-0 h-[480px] w-[480px] rounded-full"
+          style={{
+            background: 'radial-gradient(circle, rgba(129,112,255,0.24) 0%, transparent 70%)',
+          }}
+        />
+      </div>
+
       {/* Sidebar */}
-      <aside className="hidden w-64 flex-col border-r border-[#E3E7ED] bg-white md:flex">
-        <div className="flex items-center gap-2.5 border-b border-[#E3E7ED] px-5 py-4">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#5557D9] text-sm font-bold text-white">
+      <aside className="relative z-10 hidden w-64 flex-col border-r border-white/70 bg-white/65 backdrop-blur-md md:flex">
+        <div className="flex items-center gap-2.5 border-b border-indigo-100/80 px-5 py-4">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#6C5BFF] to-[#4E46E5] text-sm font-extrabold text-white shadow-md shadow-indigo-500/25">
             M
           </div>
-          <span className="text-base font-semibold text-[#20242C]">Mirro</span>
+          <span className="text-base font-bold tracking-tight text-[#17182B]">Mirro</span>
         </div>
 
         <div className="flex-1 overflow-y-auto p-3">
@@ -441,26 +463,26 @@ export function DashboardPage() {
       </aside>
 
       {/* Main */}
-      <main className="flex-1 overflow-y-auto">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E3E7ED] bg-white px-6 py-4">
+      <main className="relative z-10 flex-1 overflow-y-auto">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/70 bg-white/60 px-6 py-4 backdrop-blur-md">
           <div>
-            <h1 className="text-xl font-semibold text-[#20242C]">
+            <h1 className="text-xl font-bold tracking-tight text-[#17182B]">
               {activeWorkspace?.name ?? 'Your Workspaces'}
             </h1>
-            <p className="text-xs text-[#697386]">
+            <p className="text-xs text-[#5B5F7B]">
               {activeWorkspace?.description || 'Collaborate on shared infinite whiteboards.'}
             </p>
           </div>
 
           <div className="flex items-center gap-3">
             <div className="relative hidden sm:block">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7C82A0]" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search boards..."
-                className="w-56 rounded-lg border border-[#E3E7ED] bg-[#F7F8FA] py-2 pl-9 pr-3 text-sm focus:border-[#5557D9] focus:bg-white focus:outline-none"
+                className="w-56 rounded-xl border border-white/80 bg-white/75 py-2 pl-9 pr-3 text-sm text-[#17182B] placeholder:text-[#7C82A0] shadow-sm transition focus:border-[#6C5BFF] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6C5BFF]/15"
               />
             </div>
             <NotificationsBell />
@@ -468,7 +490,7 @@ export function DashboardPage() {
               type="button"
               onClick={() => setShowNewBoard(true)}
               disabled={!activeWorkspace}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#5557D9] px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-[#4446C2] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#6C5BFF] to-[#4E46E5] px-4 py-2 text-sm font-semibold text-white shadow-md shadow-indigo-500/25 transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-indigo-500/30 disabled:opacity-50 disabled:hover:translate-y-0"
             >
               <Plus className="h-4 w-4" />
               Create board
@@ -559,14 +581,16 @@ export function DashboardPage() {
             </div>
 
             <div
+              key={selectedRole}
               className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${
                 selectedRole === 'All teams' ? 'lg:grid-cols-5' : 'lg:grid-cols-3'
               }`}
             >
-              {activeRoleConfig.cards.map((card) => (
+              {activeRoleConfig.cards.map((card, idx) => (
                 <button
                   key={card.key}
                   type="button"
+                  style={{ animationDelay: `${idx * 55}ms` }}
                   onClick={() => {
                     setNewBoardTemplate(card.templateId);
                     setNewBoardTitle(
@@ -576,18 +600,18 @@ export function DashboardPage() {
                     );
                     setShowNewBoard(true);
                   }}
-                  className="rounded-xl border border-[#E3E7ED] bg-white p-4 text-left transition hover:border-[#5557D9] hover:shadow-sm"
+                  className="animate-mirro-fade-up rounded-2xl border border-white/80 bg-white/75 p-4 text-left shadow-sm backdrop-blur-sm transition duration-200 hover:-translate-y-1 hover:border-[#6C5BFF]/60 hover:bg-white hover:shadow-lg hover:shadow-indigo-500/15"
                 >
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <div className="inline-flex rounded-lg bg-[#EEF2FF] p-2 text-[#5557D9]">
+                  <div className="mb-2.5 flex items-center justify-between gap-2">
+                    <div className="inline-flex rounded-xl bg-gradient-to-br from-[#EEF2FF] to-[#E0DFFF] p-2 text-[#5557D9]">
                       <Layers className="h-4 w-4" />
                     </div>
-                    <span className="rounded-full bg-[#F3F4F6] px-2 py-0.5 text-[10px] font-medium text-[#475569]">
+                    <span className="rounded-full bg-indigo-50/90 px-2.5 py-0.5 text-[10px] font-semibold text-[#5557D9]">
                       {card.badge}
                     </span>
                   </div>
-                  <div className="text-sm font-medium text-[#20242C]">{card.name}</div>
-                  <div className="mt-1 text-xs text-[#697386] line-clamp-2">{card.description}</div>
+                  <div className="text-sm font-semibold text-[#17182B]">{card.name}</div>
+                  <div className="mt-1 text-xs text-[#5B5F7B] line-clamp-2">{card.description}</div>
                 </button>
               ))}
             </div>
@@ -622,10 +646,11 @@ export function DashboardPage() {
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {filteredBoards.map((board) => (
+                {filteredBoards.map((board, idx) => (
                   <div
                     key={board.id}
-                    className="group relative flex flex-col justify-between rounded-xl border border-[#E3E7ED] bg-white p-5 transition hover:border-[#5557D9] hover:shadow-md"
+                    style={{ animationDelay: `${idx * 55}ms` }}
+                    className="animate-mirro-fade-up group relative flex flex-col justify-between rounded-2xl border border-white/80 bg-white/75 p-5 shadow-sm backdrop-blur-sm transition duration-200 hover:-translate-y-1 hover:border-[#6C5BFF]/60 hover:bg-white hover:shadow-lg hover:shadow-indigo-500/15"
                   >
                     <button
                       type="button"
@@ -633,19 +658,19 @@ export function DashboardPage() {
                       className="text-left"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <h3 className="text-base font-semibold text-[#20242C] group-hover:text-[#5557D9]">
+                        <h3 className="text-base font-semibold text-[#17182B] transition-colors group-hover:text-[#5557D9]">
                           {board.title}
                         </h3>
-                        <span className="rounded-full bg-[#F3F4F6] px-2 py-0.5 text-[10px] font-medium capitalize text-[#475569]">
+                        <span className="rounded-full bg-indigo-50/90 px-2.5 py-0.5 text-[10px] font-semibold capitalize text-[#5557D9]">
                           {board.role}
                         </span>
                       </div>
-                      <p className="mt-1 text-xs text-[#697386]">
+                      <p className="mt-1 text-xs text-[#5B5F7B]">
                         {board.objectCount ?? 0} objects
                       </p>
                     </button>
 
-                    <div className="mt-6 flex items-center justify-between border-t border-[#F1F3F6] pt-3 text-[11px] text-[#697386]">
+                    <div className="mt-6 flex items-center justify-between border-t border-indigo-100/70 pt-3 text-[11px] text-[#5B5F7B]">
                       <span className="inline-flex items-center gap-1">
                         <Clock className="h-3 w-3" />
                         {new Date(board.updatedAt).toLocaleDateString()}

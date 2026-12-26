@@ -195,6 +195,21 @@ body,
   animation: mirro-reaction-rise 1.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes mirro-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-mirro-fade-up {
+  animation: mirro-fade-up 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
