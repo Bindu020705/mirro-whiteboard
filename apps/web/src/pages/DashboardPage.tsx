@@ -24,6 +24,7 @@ import {
 import { apiFetch } from '../lib/api';
 import { useAuthStore } from '../store/useAuthStore';
 import { NotificationsBell } from '../components/NotificationsBell';
+import { CursorShimmer } from '../components/CursorShimmer';
 
 type DashboardRole =
   | 'All teams'
@@ -365,6 +366,7 @@ export function DashboardPage() {
 
   return (
     <div className="relative flex min-h-screen overflow-x-hidden bg-gradient-to-br from-[#F4F3FF] via-[#E8E6FF] to-[#D4CFFF] text-[#17182B]">
+      <CursorShimmer dark={false} />
       {/* Soft floating ambient orbs matching Sign-in page (pure radial gradients — zero blur lag) */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <div
