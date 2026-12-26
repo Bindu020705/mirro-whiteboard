@@ -146,6 +146,31 @@ export function BoardPage() {
   const [comments, setComments] = useState<CommentDTO[]>([]);
   const [commentBody, setCommentBody] = useState('');
   const [commentMentions, setCommentMentions] = useState<string[]>([]);
+  const [openCommentMenuId, setOpenCommentMenuId] = useState<string | null>(null);
+  const [commentReactions, setCommentReactions] = useState<Record<string, Record<string, number>>>(() => {
+    try {
+      const raw = localStorage.getItem(`mirro_comment_reactions_${boardId}`);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+  const toggleCommentReaction = (commentId: string, emoji: string) => {
+    setCommentReactions((prev) => {
+      const current = prev[commentId] ?? {};
+      const nextCount = (current[emoji] ?? 0) + 1;
+      const next = {
+        ...prev,
+        [commentId]: { ...current, [emoji]: nextCount },
+      };
+      try {
+        localStorage.setItem(`mirro_comment_reactions_${boardId}`, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   // Versions
   const [versions, setVersions] = useState<BoardVersionDTO[]>([]);
@@ -1432,39 +1457,109 @@ export function BoardPage() {
                         No comments yet.
                       </div>
                     )}
-                    {filteredComments.map((c) => (
-                      <div key={c.id} className="rounded-xl border border-[#E3E7ED] bg-[#F7F8FA] p-3">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-[#20242C]">
-                            {c.authorName}
-                          </span>
-                          <span className="text-[10px] text-[#94A3B8]">
-                            {new Date(c.createdAt).toLocaleTimeString()}
-                          </span>
+                    {filteredComments.map((c) => {
+                      const canDeleteComment = c.authorId === user?.id || canManage;
+                      const reactions = commentReactions[c.id] ?? {};
+                      const activeReactions = Object.entries(reactions).filter(([, count]) => count > 0);
+                      const isMenuOpen = openCommentMenuId === c.id;
+                      return (
+                        <div key={c.id} className="relative rounded-xl border border-[#E3E7ED] bg-[#F7F8FA] p-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate text-xs font-semibold text-[#20242C]">
+                              {c.authorName}
+                            </span>
+                            <div className="flex shrink-0 items-center gap-1">
+                              <span className="text-[10px] text-[#94A3B8]">
+                                {new Date(c.createdAt).toLocaleTimeString()}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setOpenCommentMenuId(isMenuOpen ? null : c.id)}
+                                title="Comment actions"
+                                aria-label="Comment actions"
+                                className={`flex h-6 w-6 items-center justify-center rounded-lg transition ${
+                                  isMenuOpen
+                                    ? 'bg-[#EEF2FF] text-[#5B4DFF]'
+                                    : 'text-[#697386] hover:bg-white hover:text-[#20242C]'
+                                }`}
+                              >
+                                <MoreVertical className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          {isMenuOpen && (
+                            <>
+                              <div
+                                className="fixed inset-0 z-30"
+                                onClick={() => setOpenCommentMenuId(null)}
+                              />
+                              <div className="absolute right-2 top-9 z-40 w-44 rounded-xl border border-[#DDD8FF] bg-white p-1.5 shadow-xl shadow-indigo-900/10">
+                                <div className="flex items-center justify-between gap-1 px-1 py-1">
+                                  {(['👏', '😂', '👍', '🎉'] as const).map((emoji) => (
+                                    <button
+                                      key={emoji}
+                                      type="button"
+                                      onClick={() => {
+                                        toggleCommentReaction(c.id, emoji);
+                                        setOpenCommentMenuId(null);
+                                      }}
+                                      title={`React with ${emoji}`}
+                                      className="flex h-8 w-8 items-center justify-center rounded-lg text-base transition hover:scale-110 hover:bg-[#F4F3FF]"
+                                    >
+                                      {emoji}
+                                    </button>
+                                  ))}
+                                </div>
+                                {canDeleteComment && (
+                                  <>
+                                    <div className="my-1 h-px bg-[#EEF0F6]" />
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        setOpenCommentMenuId(null);
+                                        try {
+                                          await apiFetch(`/api/boards/${boardId}/comments/${c.id}`, {
+                                            method: 'DELETE',
+                                          });
+                                          setComments((prev) =>
+                                            prev.filter((x) => x.id !== c.id && x.parentId !== c.id)
+                                          );
+                                        } catch (err) {
+                                          alert((err as Error).message);
+                                        }
+                                      }}
+                                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[#C2413B] transition hover:bg-red-50"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                      Delete
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            </>
+                          )}
+
+                          <p className="mt-1 whitespace-pre-wrap text-xs text-[#20242C]">{c.body}</p>
+
+                          {activeReactions.length > 0 && (
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {activeReactions.map(([emoji, count]) => (
+                                <button
+                                  key={emoji}
+                                  type="button"
+                                  onClick={() => toggleCommentReaction(c.id, emoji)}
+                                  className="inline-flex items-center gap-1 rounded-full border border-[#DDD8FF] bg-white px-2 py-0.5 text-[11px] font-medium text-[#20242C] shadow-sm transition hover:bg-[#F4F3FF]"
+                                >
+                                  <span>{emoji}</span>
+                                  <span>{count}</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
                         </div>
-                        <p className="mt-1 text-xs text-[#20242C]">{c.body}</p>
-                        {(c.authorId === user?.id || canManage) && (
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              try {
-                                await apiFetch(`/api/boards/${boardId}/comments/${c.id}`, {
-                                  method: 'DELETE',
-                                });
-                                setComments((prev) =>
-                                  prev.filter((x) => x.id !== c.id && x.parentId !== c.id)
-                                );
-                              } catch (err) {
-                                alert((err as Error).message);
-                              }
-                            }}
-                            className="mt-1.5 text-[10px] text-[#C2413B] hover:underline"
-                          >
-                            Delete
-                          </button>
-                        )}
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   {canComment ? (
