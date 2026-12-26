@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Plus,
@@ -11,6 +11,8 @@ import {
   X,
   Clock,
   Layers,
+  ChevronDown,
+  Check,
 } from 'lucide-react';
 import {
   BOARD_TEMPLATES,
@@ -22,6 +24,179 @@ import {
 import { apiFetch } from '../lib/api';
 import { useAuthStore } from '../store/useAuthStore';
 import { NotificationsBell } from '../components/NotificationsBell';
+
+type DashboardRole =
+  | 'All teams'
+  | 'Engineering'
+  | 'Product management'
+  | 'Project management'
+  | 'Design'
+  | 'Agile Coach';
+
+const ROLE_OPTIONS: DashboardRole[] = [
+  'All teams',
+  'Engineering',
+  'Product management',
+  'Project management',
+  'Design',
+  'Agile Coach',
+];
+
+interface RoleStarterCard {
+  key: string;
+  templateId: TemplateId;
+  name: string;
+  description: string;
+  badge: string;
+}
+
+const ROLE_CONFIG: Record<
+  DashboardRole,
+  { subtitle: string; cards: RoleStarterCard[] }
+> = {
+  'All teams': {
+    subtitle: 'Pick a starter board for any team workflow.',
+    cards: BOARD_TEMPLATES.map((tpl) => ({
+      key: tpl.id,
+      templateId: tpl.id,
+      name: tpl.name,
+      description: tpl.description,
+      badge: tpl.category,
+    })),
+  },
+  Engineering: {
+    subtitle: 'Architect systems, run retros, and ship faster.',
+    cards: [
+      {
+        key: 'eng-system',
+        templateId: 'system_design',
+        name: 'Architecture Diagram',
+        description: 'Sketch services, databases, queues, and run AI critique.',
+        badge: 'System Design',
+      },
+      {
+        key: 'eng-retro',
+        templateId: 'retrospective',
+        name: 'Tech Debt & Sprint Retro',
+        description: 'Review deploys, bottlenecks, and engineering action items.',
+        badge: 'Retro',
+      },
+      {
+        key: 'eng-postmortem',
+        templateId: 'blank',
+        name: 'Incident Post-Mortem',
+        description: 'Blank canvas for timelines, root cause, and fixes.',
+        badge: 'Blank',
+      },
+    ],
+  },
+  'Product management': {
+    subtitle: 'Map user journeys, prioritize features, and align stakeholders.',
+    cards: [
+      {
+        key: 'pm-journey',
+        templateId: 'user_journey',
+        name: 'Product Discovery Map',
+        description: 'Visualize user stages, pain points, and key opportunities.',
+        badge: 'Journey',
+      },
+      {
+        key: 'pm-brainstorm',
+        templateId: 'brainstorming',
+        name: 'Feature Prioritization',
+        description: 'Collect feature ideas and auto-cluster themes with AI.',
+        badge: 'Ideation',
+      },
+      {
+        key: 'pm-prd',
+        templateId: 'blank',
+        name: 'PRD & Roadmap Canvas',
+        description: 'Start fresh with a blank board for goals and specs.',
+        badge: 'Blank',
+      },
+    ],
+  },
+  'Project management': {
+    subtitle: 'Track milestones, unblock dependencies, and run kickoffs.',
+    cards: [
+      {
+        key: 'pgm-kickoff',
+        templateId: 'brainstorming',
+        name: 'Project Kickoff',
+        description: 'Align scope, owners, deliverables, and open questions.',
+        badge: 'Kickoff',
+      },
+      {
+        key: 'pgm-risks',
+        templateId: 'retrospective',
+        name: 'Status & Risks Review',
+        description: 'Separate wins, blockers, and next-step action items.',
+        badge: 'Tracking',
+      },
+      {
+        key: 'pgm-timeline',
+        templateId: 'blank',
+        name: 'Timeline & Milestones',
+        description: 'Build a custom plan and share links with stakeholders.',
+        badge: 'Blank',
+      },
+    ],
+  },
+  Design: {
+    subtitle: 'Explore flows, critique layouts, and co-create experiences.',
+    cards: [
+      {
+        key: 'des-journey',
+        templateId: 'user_journey',
+        name: 'UX Journey Flow',
+        description: 'Map every touchpoint from discovery to collaboration.',
+        badge: 'UX Flow',
+      },
+      {
+        key: 'des-critique',
+        templateId: 'brainstorming',
+        name: 'Design Critique & Moodboard',
+        description: 'Gather visual feedback with sticky notes and @mentions.',
+        badge: 'Critique',
+      },
+      {
+        key: 'des-wireframe',
+        templateId: 'blank',
+        name: 'Wireframe Playground',
+        description: 'Sketch frames, shapes, and connectors freely.',
+        badge: 'Blank',
+      },
+    ],
+  },
+  'Agile Coach': {
+    subtitle: 'Facilitate retros, energize workshops, and turn ideas into actions.',
+    cards: [
+      {
+        key: 'ag-retro',
+        templateId: 'retrospective',
+        name: 'Team Retrospective',
+        description: 'What went well, what to improve, and clear action items.',
+        badge: 'Agile',
+      },
+      {
+        key: 'ag-workshop',
+        templateId: 'brainstorming',
+        name: 'Icebreaker & Workshop',
+        description: 'Run live team ideation with timer, reactions, and AI clusters.',
+        badge: 'Workshop',
+      },
+      {
+        key: 'ag-charter',
+        templateId: 'blank',
+        name: 'Team Charter & Agreements',
+        description: 'Co-author working agreements on a clean canvas.',
+        badge: 'Blank',
+      },
+    ],
+  },
+};
+
+const ROLE_STORAGE_KEY = 'mirro_dashboard_role';
 
 export function DashboardPage() {
   const { user, logout } = useAuthStore();
@@ -43,6 +218,43 @@ export function DashboardPage() {
   const [showMembers, setShowMembers] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<'editor' | 'commenter' | 'viewer'>('editor');
+
+  const [selectedRole, setSelectedRole] = useState<DashboardRole>(() => {
+    try {
+      const saved = localStorage.getItem(ROLE_STORAGE_KEY) as DashboardRole | null;
+      return saved && ROLE_OPTIONS.includes(saved) ? saved : 'All teams';
+    } catch {
+      return 'All teams';
+    }
+  });
+  const [roleMenuOpen, setRoleMenuOpen] = useState(false);
+  const roleMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(ROLE_STORAGE_KEY, selectedRole);
+    } catch {
+      // ignore storage errors
+    }
+  }, [selectedRole]);
+
+  useEffect(() => {
+    if (!roleMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (roleMenuRef.current && !roleMenuRef.current.contains(e.target as Node)) {
+        setRoleMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setRoleMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [roleMenuOpen]);
 
   const activeWorkspace = workspaces.find((w) => w.id === activeWsId) ?? null;
 
@@ -148,6 +360,8 @@ export function DashboardPage() {
   const filteredBoards = boards.filter((b) =>
     b.title.toLowerCase().includes(search.trim().toLowerCase())
   );
+
+  const activeRoleConfig = ROLE_CONFIG[selectedRole];
 
   return (
     <div className="flex min-h-screen bg-[#F7F8FA]">
@@ -274,26 +488,106 @@ export function DashboardPage() {
 
           {/* Quick templates row */}
           <section className="mb-8">
-            <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-[#697386]">
-              Start from a template
-            </h2>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              {BOARD_TEMPLATES.map((tpl) => (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-[#697386]">
+                  Start from a template
+                </h2>
+                <p className="mt-0.5 text-xs text-[#697386]">
+                  {selectedRole === 'All teams' ? (
+                    activeRoleConfig.subtitle
+                  ) : (
+                    <>
+                      <span className="font-medium text-[#5557D9]">{selectedRole}:</span>{' '}
+                      {activeRoleConfig.subtitle}
+                    </>
+                  )}
+                </p>
+              </div>
+
+              {/* Role filter dropdown */}
+              <div ref={roleMenuRef} className="relative">
+                {roleMenuOpen && (
+                  <div
+                    role="listbox"
+                    aria-label="Filter templates by role"
+                    className="absolute right-0 top-full z-40 mt-2 w-60 rounded-2xl border border-[#E3E7ED] bg-white p-2 shadow-xl"
+                  >
+                    {ROLE_OPTIONS.map((role) => {
+                      const isSelected = role === selectedRole;
+                      return (
+                        <button
+                          key={role}
+                          type="button"
+                          role="option"
+                          aria-selected={isSelected}
+                          onClick={() => {
+                            setSelectedRole(role);
+                            setRoleMenuOpen(false);
+                          }}
+                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-[#20242C] transition hover:bg-[#F3F4F6]"
+                        >
+                          <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                            {isSelected && <Check className="h-4 w-4 text-[#20242C]" />}
+                          </span>
+                          <span>{role}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
                 <button
-                  key={tpl.id}
+                  type="button"
+                  aria-haspopup="listbox"
+                  aria-expanded={roleMenuOpen}
+                  onClick={() => setRoleMenuOpen((open) => !open)}
+                  className={`inline-flex items-center gap-2 rounded-xl border bg-white px-4 py-2 text-sm font-semibold text-[#20242C] shadow-sm transition ${
+                    roleMenuOpen
+                      ? 'border-[#2B59FF] ring-2 ring-[#2B59FF]/20'
+                      : 'border-[#E3E7ED] hover:border-[#CBD5E1] hover:bg-[#F9FAFB]'
+                  }`}
+                >
+                  <span>{selectedRole}</span>
+                  <ChevronDown
+                    className={`h-4 w-4 text-[#475569] transition-transform duration-150 ${
+                      roleMenuOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+
+            <div
+              className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${
+                selectedRole === 'All teams' ? 'lg:grid-cols-5' : 'lg:grid-cols-3'
+              }`}
+            >
+              {activeRoleConfig.cards.map((card) => (
+                <button
+                  key={card.key}
                   type="button"
                   onClick={() => {
-                    setNewBoardTemplate(tpl.id);
-                    setNewBoardTitle(tpl.id === 'blank' ? 'Untitled Board' : tpl.name);
+                    setNewBoardTemplate(card.templateId);
+                    setNewBoardTitle(
+                      card.templateId === 'blank' && selectedRole === 'All teams'
+                        ? 'Untitled Board'
+                        : card.name
+                    );
                     setShowNewBoard(true);
                   }}
                   className="rounded-xl border border-[#E3E7ED] bg-white p-4 text-left transition hover:border-[#5557D9] hover:shadow-sm"
                 >
-                  <div className="mb-2 inline-flex rounded-lg bg-[#EEF2FF] p-2 text-[#5557D9]">
-                    <Layers className="h-4 w-4" />
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <div className="inline-flex rounded-lg bg-[#EEF2FF] p-2 text-[#5557D9]">
+                      <Layers className="h-4 w-4" />
+                    </div>
+                    <span className="rounded-full bg-[#F3F4F6] px-2 py-0.5 text-[10px] font-medium text-[#475569]">
+                      {card.badge}
+                    </span>
                   </div>
-                  <div className="text-sm font-medium text-[#20242C]">{tpl.name}</div>
-                  <div className="mt-1 text-xs text-[#697386] line-clamp-2">{tpl.description}</div>
+                  <div className="text-sm font-medium text-[#20242C]">{card.name}</div>
+                  <div className="mt-1 text-xs text-[#697386] line-clamp-2">{card.description}</div>
                 </button>
               ))}
             </div>
