@@ -9,6 +9,8 @@ import {
   updateObjectSchema,
   createCommentSchema,
   createAIJobSchema,
+  createActionItemsSchema,
+  updateActionItemSchema,
   createVersionSchema,
   getAllBoardObjects,
   bsonBinaryToUint8,
@@ -24,6 +26,7 @@ import {
   Comment,
   Notification,
   AIJob,
+  ActionItem,
   User,
   WorkspaceMember,
 } from '../models.js';
@@ -771,6 +774,180 @@ boardsRouter.post(
           updatedAt: job.updatedAt.toISOString(),
         },
       });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// Helper to verify an assignee belongs to the board or its parent workspace
+async function resolveValidAssignee(
+  boardId: string,
+  workspaceId: string,
+  assigneeId: string | null | undefined
+): Promise<{ id: string | null; name: string | null }> {
+  if (!assigneeId) return { id: null, name: null };
+  if (!isValidObjectId(assigneeId)) {
+    throw new HttpError(400, 'Invalid assignee ID', 'INVALID_ASSIGNEE');
+  }
+  const [wsMember, bMember, targetUser] = await Promise.all([
+    WorkspaceMember.findOne({ workspaceId, userId: assigneeId }).lean(),
+    BoardMember.findOne({ boardId, userId: assigneeId }).lean(),
+    User.findById(assigneeId).select('name').lean(),
+  ]);
+  if (!targetUser || (!wsMember && !bMember)) {
+    throw new HttpError(
+      403,
+      'Assignee must be a member of this workspace or board',
+      'INVALID_ASSIGNEE_SCOPE'
+    );
+  }
+  return { id: String(targetUser._id), name: targetUser.name };
+}
+
+function serializeActionItem(doc: {
+  _id: unknown;
+  boardId: string;
+  workspaceId: string;
+  title: string;
+  description: string;
+  assigneeId: string | null;
+  assigneeName: string | null;
+  creatorId: string;
+  priority: 'low' | 'medium' | 'high';
+  dueDate: string | null;
+  sourceObjectIds: string[];
+  status: 'todo' | 'in_progress' | 'done';
+  createdAt: Date;
+  updatedAt: Date;
+}) {
+  return {
+    id: String(doc._id),
+    boardId: doc.boardId,
+    workspaceId: doc.workspaceId,
+    title: doc.title,
+    description: doc.description,
+    assigneeId: doc.assigneeId ?? null,
+    assigneeName: doc.assigneeName ?? null,
+    creatorId: doc.creatorId,
+    priority: doc.priority,
+    dueDate: doc.dueDate ?? null,
+    sourceObjectIds: doc.sourceObjectIds ?? [],
+    status: doc.status,
+    createdAt: doc.createdAt.toISOString(),
+    updatedAt: doc.updatedAt.toISOString(),
+  };
+}
+
+// Action Items — list
+boardsRouter.get(
+  '/:boardId/action-items',
+  requireBoardPermission('board:view'),
+  async (req, res, next) => {
+    try {
+      const items = await ActionItem.find({ boardId: String(req.params.boardId) })
+        .sort({ createdAt: -1 })
+        .lean();
+      res.json({ actionItems: items.map(serializeActionItem) });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// Action Items — bulk confirm/create
+boardsRouter.post(
+  '/:boardId/action-items',
+  requireBoardPermission('board:edit'),
+  async (req, res, next) => {
+    try {
+      const boardId = String(req.params.boardId);
+      const board = await Board.findById(boardId).lean();
+      if (!board) throw new HttpError(404, 'Board not found', 'BOARD_NOT_FOUND');
+
+      const parsed = createActionItemsSchema.parse(req.body);
+      const created = [];
+
+      for (const item of parsed.items) {
+        const assignee = await resolveValidAssignee(boardId, board.workspaceId, item.assigneeId);
+        const doc = await ActionItem.create({
+          boardId,
+          workspaceId: board.workspaceId,
+          title: item.title,
+          description: item.description ?? '',
+          assigneeId: assignee.id,
+          assigneeName: assignee.name,
+          creatorId: req.auth!.userId,
+          priority: item.priority ?? 'medium',
+          dueDate: item.dueDate ?? null,
+          sourceObjectIds: item.sourceObjectIds ?? [],
+          status: 'todo',
+        });
+        created.push(serializeActionItem(doc));
+      }
+
+      void crdtClient.broadcastMeta(boardId, { type: 'action_item_updated' });
+      res.status(201).json({ actionItems: created });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// Action Items — update status, assignee, priority, dueDate, title, description
+boardsRouter.patch(
+  '/:boardId/action-items/:taskId',
+  requireBoardPermission('board:edit'),
+  async (req, res, next) => {
+    try {
+      const boardId = String(req.params.boardId);
+      const taskId = String(req.params.taskId);
+      if (!isValidObjectId(taskId)) {
+        throw new HttpError(400, 'Invalid action item ID', 'INVALID_ID');
+      }
+      const board = await Board.findById(boardId).lean();
+      if (!board) throw new HttpError(404, 'Board not found', 'BOARD_NOT_FOUND');
+
+      const parsed = updateActionItemSchema.parse(req.body);
+      const update: Record<string, unknown> = { ...parsed };
+
+      if ('assigneeId' in parsed) {
+        const assignee = await resolveValidAssignee(boardId, board.workspaceId, parsed.assigneeId);
+        update.assigneeId = assignee.id;
+        update.assigneeName = assignee.name;
+      }
+
+      const updated = await ActionItem.findOneAndUpdate(
+        { _id: taskId, boardId },
+        { $set: update },
+        { new: true }
+      ).lean();
+      if (!updated) throw new HttpError(404, 'Action item not found', 'NOT_FOUND');
+
+      void crdtClient.broadcastMeta(boardId, { type: 'action_item_updated', taskId });
+      res.json({ actionItem: serializeActionItem(updated) });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// Action Items — delete
+boardsRouter.delete(
+  '/:boardId/action-items/:taskId',
+  requireBoardPermission('board:edit'),
+  async (req, res, next) => {
+    try {
+      const boardId = String(req.params.boardId);
+      const taskId = String(req.params.taskId);
+      if (!isValidObjectId(taskId)) {
+        throw new HttpError(400, 'Invalid action item ID', 'INVALID_ID');
+      }
+      const deleted = await ActionItem.findOneAndDelete({ _id: taskId, boardId }).lean();
+      if (!deleted) throw new HttpError(404, 'Action item not found', 'NOT_FOUND');
+
+      void crdtClient.broadcastMeta(boardId, { type: 'action_item_updated', taskId });
+      res.json({ deleted: true });
     } catch (err) {
       next(err);
     }

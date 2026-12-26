@@ -60,7 +60,12 @@ async function start() {
         jobId: string;
         boardId: string;
         requestedBy: string;
-        type: 'cluster_stickies' | 'text_to_diagram' | 'board_summary' | 'critique_design';
+        type:
+          | 'cluster_stickies'
+          | 'text_to_diagram'
+          | 'board_summary'
+          | 'critique_design'
+          | 'extract_action_items';
         input: Record<string, unknown>;
       };
 
@@ -73,6 +78,21 @@ async function start() {
       });
 
       try {
+        const boardComments =
+          data.type === 'extract_action_items'
+            ? (
+                await Comment.find({ boardId: data.boardId })
+                  .sort({ createdAt: -1 })
+                  .limit(80)
+                  .lean()
+              ).map((c) => ({
+                id: String(c._id),
+                objectId: c.objectId ?? null,
+                authorName: c.authorName,
+                body: c.body,
+              }))
+            : [];
+
         const result = await processAIJobPayload(
           data,
           async (pct) => {
@@ -100,7 +120,8 @@ async function start() {
               commentId: String(created._id),
               objectId: entry.objectId ?? null,
             });
-          }
+          },
+          boardComments
         );
 
         await AIJob.updateOne(

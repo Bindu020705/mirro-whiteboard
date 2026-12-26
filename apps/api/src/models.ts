@@ -206,7 +206,13 @@ const AIJobSchema = new Schema<IAIJob>(
     requestedBy: { type: String, required: true },
     type: {
       type: String,
-      enum: ['cluster_stickies', 'text_to_diagram', 'board_summary', 'critique_design'],
+      enum: [
+        'cluster_stickies',
+        'text_to_diagram',
+        'board_summary',
+        'critique_design',
+        'extract_action_items',
+      ],
       required: true,
     },
     status: {
@@ -273,6 +279,43 @@ export const Notification: mongoose.Model<INotification> =
   mongoose.model<INotification>('Notification', NotificationSchema);
 export const AIJob: mongoose.Model<IAIJob> =
   (mongoose.models.AIJob as mongoose.Model<IAIJob>) || mongoose.model<IAIJob>('AIJob', AIJobSchema);
+export interface IActionItem extends Document {
+  boardId: string;
+  workspaceId: string;
+  title: string;
+  description: string;
+  assigneeId: string | null;
+  assigneeName: string | null;
+  creatorId: string;
+  priority: 'low' | 'medium' | 'high';
+  dueDate: string | null;
+  sourceObjectIds: string[];
+  status: 'todo' | 'in_progress' | 'done';
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const ActionItemSchema = new Schema<IActionItem>(
+  {
+    boardId: { type: String, required: true, index: true },
+    workspaceId: { type: String, required: true, index: true },
+    title: { type: String, required: true, trim: true, maxlength: 160 },
+    description: { type: String, default: '', maxlength: 1000 },
+    assigneeId: { type: String, default: null, index: true },
+    assigneeName: { type: String, default: null },
+    creatorId: { type: String, required: true },
+    priority: { type: String, enum: ['low', 'medium', 'high'], default: 'medium' },
+    dueDate: { type: String, default: null },
+    sourceObjectIds: { type: [String], default: [] },
+    status: { type: String, enum: ['todo', 'in_progress', 'done'], default: 'todo', index: true },
+  },
+  { timestamps: true, collection: 'action_items' }
+);
+ActionItemSchema.index({ boardId: 1, status: 1, createdAt: -1 });
+
 export const BoardVersion: mongoose.Model<IBoardVersion> =
   (mongoose.models.BoardVersion as mongoose.Model<IBoardVersion>) ||
   mongoose.model<IBoardVersion>('BoardVersion', BoardVersionSchema);
+export const ActionItem: mongoose.Model<IActionItem> =
+  (mongoose.models.ActionItem as mongoose.Model<IActionItem>) ||
+  mongoose.model<IActionItem>('ActionItem', ActionItemSchema);

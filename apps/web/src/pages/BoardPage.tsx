@@ -44,6 +44,8 @@ import {
   canCommentOnBoard,
   canManageBoard,
   hasPermission,
+  type ActionItemDTO,
+  type AIActionItemSuggestion,
   type AIJobDTO,
   type AISummaryOutput,
   type BoardDTO,
@@ -61,6 +63,7 @@ import { CanvasStage, type CanvasBgMode, type CanvasTool } from '../components/C
 import { ShareModal } from '../components/ShareModal';
 import { ToolsDrawer, buildTeamPack } from '../components/ToolsDrawer';
 import { CollabToolsButton } from '../components/CollabToolsMenu';
+import { ActionItemsPanel } from '../components/ActionItemsPanel';
 import { VoiceToSticky } from '../components/VoiceToSticky';
 
 const STICKY_COLORS = ['#FEF08A', '#BFDBFE', '#BBF7D0', '#FBCFE8', '#FED7AA', '#DDD6FE'];
@@ -128,7 +131,7 @@ export function BoardPage() {
   const didInitialFitRef = useRef(false);
   const objectsRef = useRef<BoardObject[]>([]);
 
-  const [panelTab, setPanelTab] = useState<'ai' | 'comments' | 'history' | null>('ai');
+  const [panelTab, setPanelTab] = useState<'ai' | 'comments' | 'tasks' | 'history' | null>('ai');
   const [showShare, setShowShare] = useState(false);
   const [showExport, setShowExport] = useState(false);
   const [showBoardMenu, setShowBoardMenu] = useState(false);
@@ -200,6 +203,10 @@ export function BoardPage() {
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
 
+  // Action Items
+  const [actionItems, setActionItems] = useState<ActionItemDTO[]>([]);
+  const [aiActionSuggestions, setAiActionSuggestions] = useState<AIActionItemSuggestion[]>([]);
+
   const loadBoardMeta = async () => {
     try {
       if (shareToken && !user) {
@@ -226,7 +233,7 @@ export function BoardPage() {
       setRole(data.board.role);
       setTitleDraft(data.board.title);
 
-      const [c, m, v, aj] = await Promise.all([
+      const [c, m, v, aj, ti] = await Promise.all([
         apiFetch<{ comments: CommentDTO[] }>(`/api/boards/${boardId}/comments`).catch(() => ({
           comments: [],
         })),
@@ -237,11 +244,15 @@ export function BoardPage() {
           versions: [],
         })),
         apiFetch<{ jobs: AIJobDTO[] }>(`/api/boards/${boardId}/ai-jobs`).catch(() => ({ jobs: [] })),
+        apiFetch<{ actionItems: ActionItemDTO[] }>(`/api/boards/${boardId}/action-items`).catch(() => ({
+          actionItems: [],
+        })),
       ]);
       setComments(c.comments);
       setMembers(m.members);
       setVersions(v.versions);
       setAiJobs(aj.jobs);
+      setActionItems(ti.actionItems);
     } catch (err) {
       setLoadError((err as Error).message);
     }
@@ -260,6 +271,11 @@ export function BoardPage() {
       if (msg.type === 'comment_created') {
         void apiFetch<{ comments: CommentDTO[] }>(`/api/boards/${boardId}/comments`)
           .then((d) => setComments(d.comments))
+          .catch(() => {});
+      }
+      if (msg.type === 'action_item_updated') {
+        void apiFetch<{ actionItems: ActionItemDTO[] }>(`/api/boards/${boardId}/action-items`)
+          .then((d) => setActionItems(d.actionItems))
           .catch(() => {});
       }
       if (msg.type === 'comment_deleted') {
@@ -770,6 +786,14 @@ export function BoardPage() {
                 .then((d) => setComments(d.comments))
                 .catch(() => {});
             }
+            if (check.job.status === 'completed' && check.job.type === 'extract_action_items') {
+              const items = (check.job.result as { actionItems?: AIActionItemSuggestion[] } | null)
+                ?.actionItems;
+              if (Array.isArray(items)) {
+                setAiActionSuggestions(items);
+                setPanelTab('tasks');
+              }
+            }
           }
         } catch {
           clearInterval(poll);
@@ -1279,6 +1303,15 @@ export function BoardPage() {
             </button>
             <button
               type="button"
+              onClick={() => setPanelTab(panelTab === 'tasks' ? null : 'tasks')}
+              className={`rounded-lg p-1.5 transition ${panelTab === 'tasks' ? 'bg-white text-[#5B4DFF] shadow-sm' : 'text-[#697386] hover:text-[#1E2235]'}`}
+              title="Action Items"
+              aria-label="Action Items"
+            >
+              <CheckSquare className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
               onClick={() => setPanelTab(panelTab === 'history' ? null : 'history')}
               className={`rounded-lg p-1.5 transition ${panelTab === 'history' ? 'bg-white text-[#5B4DFF] shadow-sm' : 'text-[#697386] hover:text-[#1E2235]'}`}
               title="Version History"
@@ -1630,7 +1663,9 @@ export function BoardPage() {
                   ? 'AI Facilitator'
                   : panelTab === 'comments'
                     ? 'Comments'
-                    : 'Version History'}
+                    : panelTab === 'tasks'
+                      ? `Action Items (${actionItems.length})`
+                      : 'Version History'}
               </h2>
               <button
                 type="button"
@@ -1750,6 +1785,27 @@ export function BoardPage() {
                     </button>
                   </div>
 
+                  {/* Extract Action Items */}
+                  <div className="rounded-xl border border-[#DDD8FF] bg-[#F4F3FF]/60 p-3.5">
+                    <h3 className="text-xs font-semibold text-[#1E2235]">Extract Action Items</h3>
+                    <p className="mt-1 text-[11px] text-[#5B5F7B]">
+                      Turn board discussions and comments into assignable tasks for your team.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={!canEdit || aiBusy}
+                      onClick={() => void triggerAIJob({ type: 'extract_action_items' })}
+                      className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#5557D9] px-3 py-2 text-xs font-medium text-white hover:bg-[#4446C2] disabled:opacity-50"
+                    >
+                      {aiBusy ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <CheckSquare className="h-3.5 w-3.5" />
+                      )}
+                      Extract Action Items
+                    </button>
+                  </div>
+
                   {/* Recent AI Jobs */}
                   {aiJobs.length > 0 && (
                     <div className="space-y-2 pt-2">
@@ -1819,6 +1875,48 @@ export function BoardPage() {
                     </div>
                   )}
                 </div>
+              )}
+
+              {panelTab === 'tasks' && (
+                <ActionItemsPanel
+                  items={actionItems}
+                  suggestions={aiActionSuggestions}
+                  members={members}
+                  currentUserId={user?.id ?? ''}
+                  canEdit={canEdit}
+                  aiBusy={aiBusy}
+                  onExtractAI={() => void triggerAIJob({ type: 'extract_action_items' })}
+                  onConfirmSuggestions={async (confirmed) => {
+                    const res = await apiFetch<{ actionItems: ActionItemDTO[] }>(
+                      `/api/boards/${boardId}/action-items`,
+                      {
+                        method: 'POST',
+                        body: JSON.stringify({ items: confirmed }),
+                      }
+                    );
+                    setActionItems((prev) => [...res.actionItems, ...prev]);
+                    setAiActionSuggestions([]);
+                  }}
+                  onDismissSuggestions={() => setAiActionSuggestions([])}
+                  onUpdateItem={async (id, patch) => {
+                    const res = await apiFetch<{ actionItem: ActionItemDTO }>(
+                      `/api/boards/${boardId}/action-items/${id}`,
+                      {
+                        method: 'PATCH',
+                        body: JSON.stringify(patch),
+                      }
+                    );
+                    setActionItems((prev) =>
+                      prev.map((item) => (item.id === id ? res.actionItem : item))
+                    );
+                  }}
+                  onDeleteItem={async (id) => {
+                    await apiFetch(`/api/boards/${boardId}/action-items/${id}`, {
+                      method: 'DELETE',
+                    });
+                    setActionItems((prev) => prev.filter((item) => item.id !== id));
+                  }}
+                />
               )}
 
               {panelTab === 'comments' && (

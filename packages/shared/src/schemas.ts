@@ -141,6 +141,9 @@ export const createAIJobSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('critique_design'),
   }),
+  z.object({
+    type: z.literal('extract_action_items'),
+  }),
 ]);
 
 // Strict validation schemas for LLM structured outputs
@@ -215,6 +218,47 @@ export const aiCritiqueOutputSchema = z.object({
     )
     .min(1)
     .max(12),
+});
+
+export const aiActionItemsOutputSchema = z.object({
+  actionItems: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1).max(160),
+        description: z.string().trim().max(1000).default(''),
+        suggestedAssignee: z.string().trim().max(120).nullable().optional().transform((v) => v || null),
+        priority: z.enum(['low', 'medium', 'high']).default('medium'),
+        dueDate: z.string().trim().max(40).nullable().optional().transform((v) => v || null),
+        sourceObjectId: z.string().trim().max(120).nullable().optional().transform((v) => v || null),
+        reason: z.string().trim().max(400).default('Identified as a follow-up action.'),
+      })
+    )
+    .max(25),
+});
+
+export const createActionItemsSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1, 'Title is required').max(160),
+        description: z.string().trim().max(1000).optional().default(''),
+        assigneeId: z.string().trim().max(80).nullable().optional(),
+        priority: z.enum(['low', 'medium', 'high']).optional().default('medium'),
+        dueDate: z.string().trim().max(40).nullable().optional(),
+        sourceObjectIds: z.array(z.string().max(120)).max(10).optional().default([]),
+      })
+    )
+    .min(1)
+    .max(25),
+});
+
+export const updateActionItemSchema = z.object({
+  title: z.string().trim().min(1).max(160).optional(),
+  description: z.string().trim().max(1000).optional(),
+  assigneeId: z.string().trim().max(80).nullable().optional(),
+  priority: z.enum(['low', 'medium', 'high']).optional(),
+  dueDate: z.string().trim().max(40).nullable().optional(),
+  status: z.enum(['todo', 'in_progress', 'done']).optional(),
 });
 
 export const createVersionSchema = z.object({

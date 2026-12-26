@@ -151,7 +151,8 @@ export type AIJobType =
   | 'cluster_stickies'
   | 'text_to_diagram'
   | 'board_summary'
-  | 'critique_design';
+  | 'critique_design'
+  | 'extract_action_items';
 export type AIJobStatus = 'queued' | 'processing' | 'completed' | 'failed';
 
 export interface AIJobDTO {
@@ -237,6 +238,40 @@ export interface AICritiqueOutput {
     category: string;
     comment: string;
   }>;
+}
+
+export type ActionItemPriority = 'low' | 'medium' | 'high';
+export type ActionItemStatus = 'todo' | 'in_progress' | 'done';
+
+export interface AIActionItemSuggestion {
+  title: string;
+  description: string;
+  suggestedAssignee: string | null;
+  priority: ActionItemPriority;
+  dueDate: string | null;
+  sourceObjectId: string | null;
+  reason: string;
+}
+
+export interface AIActionItemsOutput {
+  actionItems: AIActionItemSuggestion[];
+}
+
+export interface ActionItemDTO {
+  id: string;
+  boardId: string;
+  workspaceId: string;
+  title: string;
+  description: string;
+  assigneeId: string | null;
+  assigneeName: string | null;
+  creatorId: string;
+  priority: ActionItemPriority;
+  dueDate: string | null;
+  sourceObjectIds: string[];
+  status: ActionItemStatus;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export type TemplateId = 'blank' | 'brainstorming' | 'retrospective' | 'user_journey' | 'system_design';
