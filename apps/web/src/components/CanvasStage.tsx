@@ -7,6 +7,7 @@ import {
   Text,
   Group,
   Arrow,
+  Image as KonvaImage,
   Transformer,
 } from 'react-konva';
 import type Konva from 'konva';
@@ -47,6 +48,48 @@ interface CanvasStageProps {
 
 function getObjectCenter(obj: BoardObject) {
   return { x: obj.x + obj.w / 2, y: obj.y + obj.h / 2 };
+}
+
+function CanvasImageNode({
+  src,
+  width,
+  height,
+  isSelected,
+}: {
+  src: string;
+  width: number;
+  height: number;
+  isSelected: boolean;
+}) {
+  const [img, setImg] = useState<HTMLImageElement | null>(null);
+
+  useEffect(() => {
+    const el = new window.Image();
+    el.crossOrigin = 'anonymous';
+    el.onload = () => setImg(el);
+    el.src = src;
+  }, [src]);
+
+  return (
+    <>
+      <Rect
+        width={width}
+        height={height}
+        fill={img ? 'transparent' : '#F1F5F9'}
+        stroke={isSelected ? '#5557D9' : 'rgba(15,23,42,0.12)'}
+        strokeWidth={isSelected ? 2.5 : 1}
+        cornerRadius={8}
+      />
+      {img && (
+        <KonvaImage
+          image={img}
+          width={width}
+          height={height}
+          cornerRadius={8}
+        />
+      )}
+    </>
+  );
 }
 
 export function CanvasStage({
@@ -584,6 +627,14 @@ export function CanvasStage({
                   )}
 
                   {obj.type === 'rect' && (
+                    obj.src ? (
+                      <CanvasImageNode
+                        src={obj.src}
+                        width={obj.w}
+                        height={obj.h}
+                        isSelected={isSelected}
+                      />
+                    ) : (
                     <>
                       <Rect
                         width={obj.w}
@@ -608,6 +659,7 @@ export function CanvasStage({
                         />
                       )}
                     </>
+                    )
                   )}
 
                   {obj.type === 'ellipse' && (

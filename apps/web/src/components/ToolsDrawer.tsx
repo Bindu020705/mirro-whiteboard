@@ -20,6 +20,7 @@ import {
   CheckSquare,
   RotateCcw,
   Scale,
+  ImagePlus,
 } from 'lucide-react';
 import type { BoardObject } from '@mirro/shared';
 import type { CanvasTool } from './CanvasStage';
@@ -32,14 +33,14 @@ export interface ToolDrawerAction {
   desc: string;
   icon: React.ReactNode;
   editable?: boolean;
-  kind: 'tool' | 'panel' | 'export' | 'pack';
+  kind: 'tool' | 'panel' | 'export' | 'pack' | 'image';
   toolId?: CanvasTool;
   panelId?: 'ai' | 'comments' | 'history';
   exportFormat?: 'png' | 'svg' | 'pdf';
   packId?: TeamPackId;
 }
 
-const DEFAULT_PINNED = ['sticky', 'text', 'rect', 'ellipse', 'connector', 'frame'];
+const DEFAULT_PINNED = ['sticky', 'text', 'rect', 'ellipse', 'connector', 'frame', 'import-image'];
 const STORAGE_KEY = 'mirro_pinned_tools_v1';
 
 function loadPinned(): string[] {
@@ -132,6 +133,7 @@ interface ToolsDrawerProps {
   onOpenPanel: (panel: 'ai' | 'comments' | 'history') => void;
   onExport: (format: 'png' | 'svg' | 'pdf') => void;
   onInsertPack: (packId: TeamPackId) => void;
+  onImportImage?: () => void;
   onClose: () => void;
 }
 
@@ -142,6 +144,7 @@ export function ToolsDrawer({
   onOpenPanel,
   onExport,
   onInsertPack,
+  onImportImage,
   onClose,
 }: ToolsDrawerProps) {
   const [query, setQuery] = useState('');
@@ -149,6 +152,14 @@ export function ToolsDrawer({
 
   const allItems: ToolDrawerAction[] = useMemo(
     () => [
+      {
+        id: 'import-image',
+        label: 'Import image',
+        desc: 'Upload PNG, JPG, SVG or WebP from Explorer',
+        icon: <ImagePlus className="h-4 w-4" />,
+        editable: true,
+        kind: 'image',
+      },
       {
         id: 'sticky',
         label: 'Sticky note',
@@ -348,6 +359,8 @@ export function ToolsDrawer({
       onExport(item.exportFormat);
     } else if (item.kind === 'pack' && item.packId) {
       onInsertPack(item.packId);
+    } else if (item.kind === 'image') {
+      onImportImage?.();
     }
     onClose();
   };

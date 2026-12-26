@@ -40,6 +40,7 @@ export interface BoardObject {
   h: number;
   text?: string;
   title?: string;
+  src?: string;
   style?: BoardObjectStyle;
   from?: ConnectorEndpoint;
   to?: ConnectorEndpoint;

@@ -33,6 +33,7 @@ import {
   Lock,
   Unlock,
   Check,
+  ImagePlus,
 } from 'lucide-react';
 import {
   canEditBoard,
@@ -90,10 +91,10 @@ function SyncBadge({ status }: { status: SyncStatus }) {
   const cfg = styles[status];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${cfg.cls}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium ${cfg.cls}`}
     >
       {cfg.icon}
-      <span className="hidden sm:inline">{cfg.label}</span>
+      <span className="hidden xl:inline">{cfg.label}</span>
     </span>
   );
 }
@@ -116,6 +117,7 @@ export function BoardPage() {
   const [stagePos, setStagePos] = useState({ x: 80, y: 60 });
   const [scale, setScale] = useState(1);
   const stageRef = useRef<Konva.Stage | null>(null);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
 
   const [panelTab, setPanelTab] = useState<'ai' | 'comments' | 'history' | null>('ai');
   const [showShare, setShowShare] = useState(false);
@@ -510,12 +512,93 @@ export function BoardPage() {
     ? comments.filter((c) => c.objectId === selectedIds[0])
     : comments;
 
+  const handleImportImageFile = (file: File) => {
+    if (!canEdit || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const rawDataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!rawDataUrl) return;
+      const img = new window.Image();
+      img.onload = () => {
+        const maxDim = 1200;
+        let nw = img.naturalWidth || 400;
+        let nh = img.naturalHeight || 300;
+        if (nw > maxDim || nh > maxDim) {
+          const ratio = Math.min(maxDim / nw, maxDim / nh);
+          nw = Math.round(nw * ratio);
+          nh = Math.round(nh * ratio);
+        }
+        let finalSrc = rawDataUrl;
+        // Compress large raster images so Yjs/Mongo sync stays snappy
+        if (file.type !== 'image/svg+xml' && file.type !== 'image/gif') {
+          const canvas = document.createElement('canvas');
+          canvas.width = nw;
+          canvas.height = nh;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, nw, nh);
+            finalSrc = canvas.toDataURL('image/jpeg', 0.85);
+          }
+        }
+        const displayMax = 420;
+        const displayScale = Math.min(1, displayMax / Math.max(nw, nh));
+        const w = Math.max(80, Math.round(nw * displayScale));
+        const h = Math.max(60, Math.round(nh * displayScale));
+        const cx = Math.round(-stagePos.x / scale + 180);
+        const cy = Math.round(-stagePos.y / scale + 120);
+        const id = `obj_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
+        collab.createObject({
+          id,
+          type: 'rect',
+          x: cx,
+          y: cy,
+          w,
+          h,
+          title: file.name,
+          src: finalSrc,
+          style: { fill: 'transparent', stroke: '#CBD5E1', strokeWidth: 1, cornerRadius: 8 },
+          createdBy: user?.id ?? 'local',
+          updatedAt: Date.now(),
+        });
+        setSelectedIds([id]);
+        setTool('select');
+      };
+      img.src = rawDataUrl;
+    };
+    reader.readAsDataURL(file);
+  };
+
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[#F7F8FA]">
+    <div
+      className="flex h-screen flex-col overflow-hidden bg-[#F7F8FA]"
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('Files')) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        const file = e.dataTransfer.files?.[0];
+        if (file && file.type.startsWith('image/')) {
+          e.preventDefault();
+          handleImportImageFile(file);
+        }
+      }}
+    >
+      {/* Hidden File Explorer image picker */}
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) handleImportImageFile(file);
+          e.target.value = '';
+        }}
+      />
+
       {/* Floating Dual-Pill Top Bar (Mirro Lavender-Indigo Style) */}
-      <header className="pointer-events-none absolute inset-x-0 top-2.5 z-30 flex flex-wrap items-center justify-between gap-2 px-2.5 sm:top-3 sm:flex-nowrap sm:px-4">
+      <header className="pointer-events-none absolute inset-x-0 top-2.5 z-30 flex flex-wrap items-center justify-between gap-2 px-2.5 sm:top-3 sm:px-4 lg:flex-nowrap">
         {/* Left Floating Pill */}
-        <div className="pointer-events-auto flex w-full min-w-0 items-center gap-1.5 rounded-2xl border border-[#DDD8FF] bg-white/95 px-2 py-1.5 shadow-lg shadow-indigo-900/5 backdrop-blur-md sm:w-auto">
+        <div className="pointer-events-auto flex w-full min-w-0 items-center gap-1.5 rounded-2xl border border-[#DDD8FF] bg-white/95 px-2 py-1.5 shadow-lg shadow-indigo-900/5 backdrop-blur-md lg:w-auto lg:shrink-0">
           <button
             type="button"
             onClick={() => navigate('/dashboard')}
@@ -539,7 +622,7 @@ export function BoardPage() {
             onBlur={() => void handleSaveTitle()}
             onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
             readOnly={!canEdit}
-            className="min-w-0 flex-1 truncate rounded-lg bg-transparent px-2 py-1 text-sm font-semibold text-[#1E2235] hover:bg-[#F4F3FF] focus:bg-[#F4F3FF] focus:outline-none sm:max-w-[220px] sm:flex-initial"
+            className="min-w-[80px] flex-1 truncate rounded-lg bg-transparent px-2 py-1 text-sm font-semibold text-[#1E2235] hover:bg-[#F4F3FF] focus:bg-[#F4F3FF] focus:outline-none lg:max-w-[200px] lg:flex-initial"
             aria-label="Board title"
           />
 
@@ -562,6 +645,19 @@ export function BoardPage() {
               <>
                 <div className="fixed inset-0 z-30" onClick={() => setShowBoardMenu(false)} />
                 <div className="absolute left-0 top-10 z-40 w-56 rounded-2xl border border-[#DDD8FF] bg-white p-1.5 shadow-xl shadow-indigo-900/10">
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowBoardMenu(false);
+                        imageInputRef.current?.click();
+                      }}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-[#1E2235] hover:bg-[#F4F3FF]"
+                    >
+                      <ImagePlus className="h-3.5 w-3.5 text-[#5B4DFF]" />
+                      Import image from computer
+                    </button>
+                  )}
                   <button
                     type="button"
                     disabled={collab.objects.length === 0}
@@ -681,15 +777,15 @@ export function BoardPage() {
             )}
           </div>
 
-          <div className="hidden h-5 w-px bg-[#E6E8F2] sm:block" />
-          <span className="hidden rounded-full bg-[#F4F3FF] px-2.5 py-0.5 text-[10px] font-semibold capitalize text-[#5B4DFF] sm:inline">
+          <div className="hidden h-5 w-px bg-[#E6E8F2] xl:block" />
+          <span className="hidden shrink-0 rounded-full bg-[#F4F3FF] px-2.5 py-0.5 text-[10px] font-semibold capitalize text-[#5B4DFF] xl:inline">
             {role}
           </span>
           <SyncBadge status={collab.status} />
         </div>
 
         {/* Right Floating Pill */}
-        <div className="pointer-events-auto flex w-full items-center justify-between gap-1.5 rounded-2xl border border-[#DDD8FF] bg-white/95 px-2 py-1.5 shadow-lg shadow-indigo-900/5 backdrop-blur-md sm:w-auto sm:justify-start sm:gap-2">
+        <div className="pointer-events-auto flex w-full flex-wrap items-center justify-between gap-1.5 rounded-2xl border border-[#DDD8FF] bg-white/95 px-2 py-1.5 shadow-lg shadow-indigo-900/5 backdrop-blur-md lg:w-auto lg:shrink-0 lg:flex-nowrap lg:justify-start lg:gap-2">
           {/* Online participants */}
           <div className="hidden items-center -space-x-1.5 md:flex" title="Online collaborators">
             {collab.participants.slice(0, 5).map((p) => (
@@ -928,6 +1024,7 @@ export function BoardPage() {
                 collab.createObject({ ...obj, createdBy: user?.id ?? 'local' });
               }
             }}
+            onImportImage={() => imageInputRef.current?.click()}
             onClose={() => setShowToolsDrawer(false)}
           />
           </>
