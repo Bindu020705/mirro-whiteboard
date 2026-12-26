@@ -24,6 +24,14 @@ const MSG_AI_UPDATE = 3;
 
 export type SyncStatus = 'connecting' | 'connected' | 'syncing' | 'reconnecting' | 'offline';
 
+export interface LiveReaction {
+  id: string;
+  emoji: string;
+  name: string;
+  color: string;
+  ts: number;
+}
+
 const COLORS = ['#5557D9', '#E11D48', '#059669', '#D97706', '#7C3AED', '#0284C7', '#DB2777'];
 
 export interface UseBoardCollabOptions {
@@ -47,6 +55,8 @@ export function useBoardCollab({
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [liveReactions, setLiveReactions] = useState<LiveReaction[]>([]);
+  const seenReactionsRef = useRef<Set<string>>(new Set());
 
   const docRef = useRef<Y.Doc | null>(null);
   const awarenessRef = useRef<awarenessProtocol.Awareness | null>(null);
@@ -115,10 +125,29 @@ export function useBoardCollab({
 
     const updateParticipants = () => {
       const list: PresenceState[] = [];
+      const newReactions: LiveReaction[] = [];
+      const now = Date.now();
       awareness.getStates().forEach((st) => {
         if (st.user) list.push(st.user as PresenceState);
+        const rx = st.reaction as LiveReaction | undefined;
+        if (
+          rx &&
+          rx.id &&
+          !seenReactionsRef.current.has(rx.id) &&
+          now - rx.ts < 8_000
+        ) {
+          seenReactionsRef.current.add(rx.id);
+          newReactions.push(rx);
+        }
       });
       setParticipants(list);
+      if (newReactions.length > 0) {
+        setLiveReactions((prev) => [...prev, ...newReactions].slice(-8));
+        const ids = new Set(newReactions.map((r) => r.id));
+        window.setTimeout(() => {
+          setLiveReactions((prev) => prev.filter((r) => !ids.has(r.id)));
+        }, 4_000);
+      }
     };
     awareness.on('change', updateParticipants);
     updateParticipants();
@@ -344,6 +373,20 @@ export function useBoardCollab({
     aw.setLocalStateField('user', { ...current, selection });
   }, []);
 
+  const sendReaction = useCallback((emoji: string) => {
+    const aw = awarenessRef.current;
+    if (!aw) return;
+    const current = aw.getLocalState()?.user as PresenceState | undefined;
+    const rx: LiveReaction = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      emoji,
+      name: current?.name ?? user?.name ?? 'Teammate',
+      color: current?.color ?? '#5557D9',
+      ts: Date.now(),
+    };
+    aw.setLocalStateField('reaction', rx);
+  }, [user?.name]);
+
   const undo = useCallback(() => {
     undoManagerRef.current?.undo();
   }, []);
@@ -363,11 +406,13 @@ export function useBoardCollab({
     canUndo,
     canRedo,
     errorMsg,
+    liveReactions,
     createObject,
     updateObject,
     deleteObjects,
     updateCursor,
     updateSelection,
+    sendReaction,
     undo,
     redo,
     forceReconnect,

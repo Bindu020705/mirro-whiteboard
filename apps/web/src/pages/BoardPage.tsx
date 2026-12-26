@@ -930,7 +930,11 @@ export function BoardPage() {
           />
 
           {/* Reactions, Laser Pointer, Timer & Note */}
-          <CollabToolsButton boardId={boardId} />
+          <CollabToolsButton
+            boardId={boardId}
+            liveReactions={collab.liveReactions}
+            onSendReaction={collab.sendReaction}
+          />
 
           {/* Export */}
           <div className="relative">

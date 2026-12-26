@@ -10,6 +10,8 @@ import {
   X,
 } from 'lucide-react';
 
+import type { LiveReaction } from '../hooks/useBoardCollab';
+
 const REACTIONS = ['👍', '❤️', '🔥', '🤯', '🎉', '👋'];
 
 interface FloatingBurst {
@@ -21,9 +23,15 @@ interface FloatingBurst {
 
 interface CollabToolsProps {
   boardId: string;
+  liveReactions?: LiveReaction[];
+  onSendReaction?: (emoji: string) => void;
 }
 
-export function CollabToolsButton({ boardId }: CollabToolsProps) {
+export function CollabToolsButton({
+  boardId,
+  liveReactions = [],
+  onSendReaction,
+}: CollabToolsProps) {
   const [open, setOpen] = useState(false);
   const [laserOn, setLaserOn] = useState(false);
   const [showTimer, setShowTimer] = useState(false);
@@ -85,6 +93,9 @@ export function CollabToolsButton({ boardId }: CollabToolsProps) {
   }, [laserOn]);
 
   const fireReaction = (emoji: string) => {
+    // Broadcast live reaction with sender name to all connected viewers
+    onSendReaction?.(emoji);
+    // Keep subtle bottom floating emoji burst for delight
     const newItems: FloatingBurst[] = Array.from({ length: 4 }).map(() => ({
       id: ++burstIdRef.current,
       emoji,
@@ -200,6 +211,28 @@ export function CollabToolsButton({ boardId }: CollabToolsProps) {
           </>
         )}
       </div>
+
+      {/* Live Reaction Feed pinned top-right below the History / top bar */}
+      {liveReactions.length > 0 && (
+        <div
+          className="pointer-events-none fixed right-4 top-[74px] z-[65] flex flex-col items-end gap-2"
+          aria-live="polite"
+        >
+          {liveReactions.map((rx) => (
+            <div
+              key={rx.id}
+              className="animate-mirro-fade-up flex items-center gap-2 rounded-full border border-[#DDD8FF] bg-white/95 px-3 py-1.5 shadow-lg shadow-indigo-900/10 backdrop-blur-md"
+            >
+              <span className="text-lg leading-none">{rx.emoji}</span>
+              <span
+                className="inline-block h-2 w-2 rounded-full"
+                style={{ backgroundColor: rx.color }}
+              />
+              <span className="text-xs font-semibold text-[#1E2235]">{rx.name}</span>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Floating Reaction Bursts */}
       {bursts.length > 0 && (
