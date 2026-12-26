@@ -34,6 +34,10 @@ import {
   Unlock,
   Check,
   ImagePlus,
+  Presentation,
+  ChevronLeft,
+  ChevronRight,
+  Minimize2,
 } from 'lucide-react';
 import {
   canEditBoard,
@@ -132,6 +136,11 @@ export function BoardPage() {
   const [viewOnlyLock, setViewOnlyLock] = useState(false);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [followingUserId, setFollowingUserId] = useState<string | null>(null);
+  const [presenting, setPresenting] = useState(false);
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [presentationNotice, setPresentationNotice] = useState<string | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const savedViewBeforePresentRef = useRef<{ x: number; y: number; scale: number } | null>(null);
   const lastBroadcastViewportRef = useRef<{ x: number; y: number; scale: number; ts: number }>({
     x: 0,
     y: 0,
@@ -432,6 +441,124 @@ export function BoardPage() {
   useEffect(() => {
     objectsRef.current = collab.objects;
   }, [collab.objects]);
+
+  // Presentation Mode: deterministic frame ordering (top-to-bottom row, then left-to-right)
+  const presentationFrames = useMemo(() => {
+    return collab.objects
+      .filter((o) => o.type === 'frame')
+      .slice()
+      .sort((a, b) => {
+        const rowDiff = Math.round(a.y / 160) - Math.round(b.y / 160);
+        if (rowDiff !== 0) return rowDiff;
+        return a.x - b.x;
+      });
+  }, [collab.objects]);
+
+  const activeSlideFrame = presenting ? presentationFrames[slideIndex] ?? null : null;
+
+  const focusFrameSmoothly = (frame: BoardObject) => {
+    const padX = window.innerWidth < 640 ? 32 : 96;
+    const padY = 140;
+    const vw = Math.max(240, window.innerWidth - padX * 2);
+    const vh = Math.max(220, window.innerHeight - padY);
+    const nextScale = Math.min(1.6, Math.max(0.2, Math.min(vw / Math.max(120, frame.w), vh / Math.max(100, frame.h))));
+    const targetX = (window.innerWidth - frame.w * nextScale) / 2 - frame.x * nextScale;
+    const targetY = (window.innerHeight - frame.h * nextScale) / 2 - frame.y * nextScale - 16;
+
+    setScale(nextScale);
+    setStagePos({ x: targetX, y: targetY });
+  };
+
+  const enterPresentation = () => {
+    if (presentationFrames.length === 0) {
+      setPresentationNotice('Create at least one Frame on the board to start Presentation Mode.');
+      window.setTimeout(() => setPresentationNotice(null), 4000);
+      return;
+    }
+    setFollowingUserId(null);
+    setPanelTab(null);
+    setSelectedIds([]);
+    savedViewBeforePresentRef.current = { x: stagePos.x, y: stagePos.y, scale };
+    setSlideIndex(0);
+    setPresenting(true);
+    focusFrameSmoothly(presentationFrames[0]);
+  };
+
+  const exitPresentation = () => {
+    setPresenting(false);
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => {});
+    }
+    if (savedViewBeforePresentRef.current) {
+      setStagePos({
+        x: savedViewBeforePresentRef.current.x,
+        y: savedViewBeforePresentRef.current.y,
+      });
+      setScale(savedViewBeforePresentRef.current.scale);
+      savedViewBeforePresentRef.current = null;
+    }
+  };
+
+  const toggleFullscreen = () => {
+    try {
+      if (!document.fullscreenElement) {
+        void document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        void document.exitFullscreen().catch(() => {});
+      }
+    } catch {
+      // Fullscreen unavailable in this context
+    }
+  };
+
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  // Presentation Mode: keep slide index safe if a frame is deleted, and re-focus if moved/resized
+  useEffect(() => {
+    if (!presenting) return;
+    if (presentationFrames.length === 0) {
+      setPresentationNotice('All frames were removed — exited Presentation Mode.');
+      window.setTimeout(() => setPresentationNotice(null), 4000);
+      exitPresentation();
+      return;
+    }
+    const clamped = Math.min(slideIndex, presentationFrames.length - 1);
+    if (clamped !== slideIndex) {
+      setSlideIndex(clamped);
+    }
+    focusFrameSmoothly(presentationFrames[clamped]);
+  }, [presenting, slideIndex, presentationFrames]);
+
+  // Presentation Mode: keyboard navigation (only active while presenting)
+  useEffect(() => {
+    if (!presenting) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setSlideIndex((i) => Math.min(presentationFrames.length - 1, i + 1));
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setSlideIndex((i) => Math.max(0, i - 1));
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        setSlideIndex(0);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        setSlideIndex(Math.max(0, presentationFrames.length - 1));
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        exitPresentation();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [presenting, presentationFrames.length]);
 
   // Follow-Me Mode: publish local viewport throttled (never while following — prevents feedback loop)
   useEffect(() => {
@@ -997,6 +1124,26 @@ export function BoardPage() {
             )}
           </div>
 
+          {/* Quick Present button */}
+          <button
+            type="button"
+            onClick={presenting ? exitPresentation : enterPresentation}
+            title={
+              presenting
+                ? 'Exit presentation mode (Esc)'
+                : `Present frames as slides (${presentationFrames.length})`
+            }
+            aria-label="Present"
+            className={`inline-flex h-8 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition ${
+              presenting
+                ? 'border-[#5B4DFF] bg-[#EEF2FF] text-[#5B4DFF]'
+                : 'border-[#E6E8F2] bg-white text-[#20242C] hover:bg-[#F4F3FF]'
+            }`}
+          >
+            <Presentation className="h-3.5 w-3.5" />
+            <span className="hidden xl:inline">{presenting ? 'Presenting' : 'Present'}</span>
+          </button>
+
           {/* Quick Save Checkpoint & Read-Only Lock Indicator */}
           {canEditBoard(role) && (
             <button
@@ -1308,6 +1455,92 @@ export function BoardPage() {
             onToolUsed={() => setTool('select')}
           />
         </div>
+
+        {/* Presentation Mode Notice (e.g., no frames yet) */}
+        {presentationNotice && (
+          <div className="pointer-events-auto fixed left-1/2 top-[76px] z-40 flex -translate-x-1/2 items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-900 shadow-lg">
+            <span>{presentationNotice}</span>
+            <button
+              type="button"
+              onClick={() => setPresentationNotice(null)}
+              className="rounded p-0.5 hover:bg-amber-200/60"
+              aria-label="Dismiss notice"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Presentation Mode Floating Controls Overlay */}
+        {presenting && activeSlideFrame && (
+          <div
+            className="pointer-events-auto fixed bottom-5 left-1/2 z-40 flex max-w-[95vw] -translate-x-1/2 items-center gap-2 rounded-2xl border border-[#DDD8FF] bg-white/95 px-3 py-2 shadow-2xl shadow-indigo-900/15 backdrop-blur-md sm:gap-3 sm:px-4"
+            role="region"
+            aria-label="Presentation controls"
+          >
+            <div className="hidden min-w-0 max-w-[200px] sm:block">
+              <div className="truncate text-[10px] font-semibold uppercase tracking-wide text-[#5B4DFF]">
+                {board?.title ?? 'Presentation'}
+              </div>
+              <div className="truncate text-xs font-semibold text-[#1E2235]">
+                {activeSlideFrame.title || `Frame ${slideIndex + 1}`}
+              </div>
+            </div>
+
+            <div className="hidden h-7 w-px bg-[#E6E8F2] sm:block" />
+
+            <button
+              type="button"
+              disabled={slideIndex <= 0}
+              onClick={() => setSlideIndex((i) => Math.max(0, i - 1))}
+              className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#E6E8F2] bg-white px-2.5 text-xs font-medium text-[#1E2235] transition hover:bg-[#F4F3FF] disabled:opacity-40"
+              title="Previous slide (←)"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Previous</span>
+            </button>
+
+            <span className="whitespace-nowrap px-1 font-mono text-xs font-semibold text-[#1E2235]">
+              Slide {slideIndex + 1} / {presentationFrames.length}
+            </span>
+
+            <button
+              type="button"
+              disabled={slideIndex >= presentationFrames.length - 1}
+              onClick={() => setSlideIndex((i) => Math.min(presentationFrames.length - 1, i + 1))}
+              className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#E6E8F2] bg-white px-2.5 text-xs font-medium text-[#1E2235] transition hover:bg-[#F4F3FF] disabled:opacity-40"
+              title="Next slide (→)"
+            >
+              <span className="hidden sm:inline">Next</span>
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+
+            <div className="h-7 w-px bg-[#E6E8F2]" />
+
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#E6E8F2] bg-white text-[#475569] transition hover:bg-[#F4F3FF]"
+              title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+              aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+            >
+              {isFullscreen ? (
+                <Minimize2 className="h-3.5 w-3.5" />
+              ) : (
+                <Maximize2 className="h-3.5 w-3.5" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={exitPresentation}
+              className="inline-flex h-8 items-center gap-1 rounded-xl bg-[#5B4DFF] px-3 text-xs font-semibold text-white transition hover:bg-[#4A3CE6]"
+              title="Exit presentation (Esc)"
+            >
+              Exit
+            </button>
+          </div>
+        )}
 
         {/* Follow-Me Active Banner */}
         {followingParticipant && (
