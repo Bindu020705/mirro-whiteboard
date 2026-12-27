@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, CheckCheck, ExternalLink } from 'lucide-react';
+import { Bell, CheckCheck, ExternalLink, MoreVertical, Trash2, Check } from 'lucide-react';
 import type { NotificationDTO } from '@mirro/shared';
 import { apiFetch } from '../lib/api';
 
@@ -9,6 +9,7 @@ export function NotificationsBell() {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationDTO[]>([]);
   const [loading, setLoading] = useState(false);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -38,6 +39,14 @@ export function NotificationsBell() {
   const markAllRead = async () => {
     await apiFetch('/api/notifications/read-all', { method: 'POST' }).catch(() => {});
     setItems((prev) => prev.map((n) => ({ ...n, read: true })));
+  };
+
+  const deleteNotification = async (id: string) => {
+    setOpenMenuId(null);
+    setItems((prev) => prev.filter((n) => n.id !== id));
+    await apiFetch(`/api/notifications/${id}`, { method: 'DELETE' }).catch(() => {
+      void load();
+    });
   };
 
   return (
@@ -89,6 +98,10 @@ export function NotificationsBell() {
                 <div
                   key={n.id}
                   onClick={() => {
+                    if (openMenuId === n.id) {
+                      setOpenMenuId(null);
+                      return;
+                    }
                     void markRead(n.id);
                     if (n.boardId) {
                       setOpen(false);
@@ -107,14 +120,62 @@ export function NotificationsBell() {
                       }
                     }
                   }}
-                  className={`block w-full cursor-pointer border-b border-[#F1F3F6] px-4 py-3 text-left transition hover:bg-[#F7F8FA] ${
+                  className={`relative block w-full cursor-pointer border-b border-[#F1F3F6] px-4 py-3 text-left transition hover:bg-[#F7F8FA] ${
                     n.read ? 'bg-white' : 'bg-[#EEF2FF]/70'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#20242C]">{n.title}</span>
-                    {!n.read && <span className="h-2 w-2 shrink-0 rounded-full bg-[#5557D9]" />}
+                    <span className="truncate text-xs font-semibold text-[#20242C]">{n.title}</span>
+                    <div className="flex shrink-0 items-center gap-1">
+                      {!n.read && <span className="h-2 w-2 rounded-full bg-[#5557D9]" />}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setOpenMenuId((cur) => (cur === n.id ? null : n.id));
+                        }}
+                        aria-label="Notification actions"
+                        title="More options"
+                        className={`flex h-6 w-6 items-center justify-center rounded-lg transition ${
+                          openMenuId === n.id
+                            ? 'bg-[#EEF2FF] text-[#5557D9]'
+                            : 'text-[#697386] hover:bg-white hover:text-[#20242C]'
+                        }`}
+                      >
+                        <MoreVertical className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
+
+                  {openMenuId === n.id && (
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="absolute right-3 top-10 z-50 w-40 rounded-xl border border-[#DDD8FF] bg-white p-1.5 shadow-xl shadow-indigo-900/15"
+                    >
+                      {!n.read && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            void markRead(n.id);
+                          }}
+                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[#20242C] hover:bg-[#F4F3FF]"
+                        >
+                          <Check className="h-3.5 w-3.5 text-[#5557D9]" />
+                          Mark as read
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void deleteNotification(n.id)}
+                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-[#C2413B] hover:bg-red-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Delete
+                      </button>
+                    </div>
+                  )}
+
                   <p className="mt-1 text-xs text-[#5B5F7B]">{n.message}</p>
                   <div className="mt-2 flex items-center justify-between gap-2">
                     <span className="text-[10px] text-[#94A3B8]">

@@ -58,6 +58,22 @@ notificationsRouter.post('/read-all', async (req, res, next) => {
   }
 });
 
+notificationsRouter.delete('/:id', async (req, res, next) => {
+  try {
+    if (!isValidObjectId(req.params.id)) {
+      throw new HttpError(400, 'Invalid notification ID', 'INVALID_ID');
+    }
+    const deleted = await Notification.findOneAndDelete({
+      _id: req.params.id,
+      userId: req.auth!.userId,
+    });
+    if (!deleted) throw new HttpError(404, 'Notification not found', 'NOT_FOUND');
+    res.json({ ok: true, deleted: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
 export const aiJobsRouter: Router = Router();
 aiJobsRouter.use(requireAuth);
 
