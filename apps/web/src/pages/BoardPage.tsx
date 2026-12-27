@@ -170,6 +170,9 @@ export function BoardPage() {
 
   // Comments
   const [comments, setComments] = useState<CommentDTO[]>([]);
+  const [unreadComments, setUnreadComments] = useState(0);
+  const panelTabRef = useRef<'ai' | 'comments' | 'tasks' | 'history' | null>(null);
+  panelTabRef.current = panelTab;
   const [commentBody, setCommentBody] = useState('');
   const [commentMentions, setCommentMentions] = useState<string[]>([]);
   const [openCommentMenuId, setOpenCommentMenuId] = useState<string | null>(null);
@@ -275,7 +278,12 @@ export function BoardPage() {
     onMetaMessage: (msg) => {
       if (msg.type === 'comment_created') {
         void apiFetch<{ comments: CommentDTO[] }>(`/api/boards/${boardId}/comments`)
-          .then((d) => setComments(d.comments))
+          .then((d) => {
+            setComments(d.comments);
+            if (panelTabRef.current !== 'comments') {
+              setUnreadComments((prev) => prev + 1);
+            }
+          })
           .catch(() => {});
       }
       if (msg.type === 'action_item_updated') {
@@ -1330,12 +1338,33 @@ export function BoardPage() {
             </button>
             <button
               type="button"
-              onClick={() => setPanelTab(panelTab === 'comments' ? null : 'comments')}
-              className={`rounded-lg p-1.5 transition ${panelTab === 'comments' ? 'bg-white text-[#5B4DFF] shadow-sm' : 'text-[#697386] hover:text-[#1E2235]'}`}
-              title="Comments"
-              aria-label="Comments"
+              onClick={() => {
+                const next = panelTab === 'comments' ? null : 'comments';
+                setPanelTab(next);
+                if (next === 'comments') setUnreadComments(0);
+              }}
+              className={`relative rounded-lg p-1.5 transition ${panelTab === 'comments' ? 'bg-white text-[#5B4DFF] shadow-sm' : 'text-[#697386] hover:text-[#1E2235]'}`}
+              title={
+                unreadComments > 0
+                  ? `Comments (${unreadComments} new)`
+                  : `Comments (${comments.length})`
+              }
+              aria-label={
+                unreadComments > 0
+                  ? `Comments, ${unreadComments} unread`
+                  : `Comments, ${comments.length} total`
+              }
             >
               <MessageSquare className="h-4 w-4" />
+              {unreadComments > 0 ? (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] animate-pulse items-center justify-center rounded-full bg-[#C2413B] px-1 text-[9px] font-bold leading-none text-white shadow-sm ring-2 ring-white">
+                  {unreadComments > 9 ? '9+' : unreadComments}
+                </span>
+              ) : comments.length > 0 ? (
+                <span className="absolute -right-1 -top-1 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-[#5B4DFF] px-1 text-[9px] font-semibold leading-none text-white ring-1 ring-white">
+                  {comments.length > 99 ? '99+' : comments.length}
+                </span>
+              ) : null}
             </button>
             <button
               type="button"
