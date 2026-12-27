@@ -1,14 +1,14 @@
 # Stage 1: Build the Vite SPA bundle
 FROM node:22-alpine AS builder
-RUN corepack enable
+RUN npm install -g pnpm@12.30.1
 WORKDIR /app
 
-COPY pnpm-workspace.yaml package.json ./
+COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
 COPY packages/config/package.json ./packages/config/
 COPY packages/shared/package.json ./packages/shared/
 COPY apps/web/package.json ./apps/web/
 
-RUN pnpm install --filter @mirro/web... --frozen-lockfile=false
+RUN pnpm install --prod=false --filter @mirro/web... --frozen-lockfile=false --allow-build esbuild,@tailwindcss/oxide
 
 COPY packages/config ./packages/config
 COPY packages/shared ./packages/shared
