@@ -304,6 +304,38 @@ boardsRouter.delete(
   }
 );
 
+// Any invited non-owner member can leave the board/room themselves
+boardsRouter.post(
+  '/:boardId/leave',
+  requireBoardPermission('board:view'),
+  async (req, res, next) => {
+    try {
+      const boardId = String(req.params.boardId);
+      const userId = req.auth!.userId;
+      const board = await Board.findById(boardId).lean();
+      if (!board) throw new HttpError(404, 'Board not found', 'BOARD_NOT_FOUND');
+
+      if (board.createdBy === userId && req.boardRole === 'owner') {
+        throw new HttpError(
+          400,
+          'Board owners cannot leave their own board. Delete the board instead.',
+          'OWNER_CANNOT_LEAVE'
+        );
+      }
+
+      await BoardMember.deleteOne({ boardId, userId });
+      void crdtClient.broadcastMeta(boardId, {
+        type: 'member_left',
+        userId,
+        name: req.auth!.name,
+      });
+      res.json({ ok: true, left: true });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 boardsRouter.get(
   '/:boardId/share-links',
   requireBoardPermission('board:share'),
