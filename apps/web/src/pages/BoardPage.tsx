@@ -137,6 +137,7 @@ export function BoardPage() {
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
   const [leavingBoard, setLeavingBoard] = useState(false);
   const [leaveError, setLeaveError] = useState<string | null>(null);
+  const [meetingEndedBy, setMeetingEndedBy] = useState<string | null>(null);
   const [showExport, setShowExport] = useState(false);
   const [showBoardMenu, setShowBoardMenu] = useState(false);
   const [showToolsDrawer, setShowToolsDrawer] = useState(false);
@@ -281,6 +282,13 @@ export function BoardPage() {
         void apiFetch<{ actionItems: ActionItemDTO[] }>(`/api/boards/${boardId}/action-items`)
           .then((d) => setActionItems(d.actionItems))
           .catch(() => {});
+      }
+      if (msg.type === 'meeting_ended') {
+        const who = String(msg.endedBy ?? 'The host');
+        setMeetingEndedBy(who);
+        window.setTimeout(() => {
+          navigate(user ? '/dashboard' : '/auth');
+        }, 3000);
       }
       if (msg.type === 'comment_deleted') {
         const deletedId = String(msg.commentId ?? '');
@@ -1053,20 +1061,20 @@ export function BoardPage() {
                     <ArrowLeft className="h-3.5 w-3.5" />
                     Back to dashboard
                   </button>
-                  {role !== 'owner' && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowBoardMenu(false);
-                        setLeaveError(null);
-                        setShowLeaveConfirm(true);
-                      }}
-                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-[#C2413B] hover:bg-red-50"
-                    >
-                      <LogOut className="h-3.5 w-3.5" />
-                      Leave room
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowBoardMenu(false);
+                      setLeaveError(null);
+                      setShowLeaveConfirm(true);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-[#C2413B] hover:bg-red-50"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    {role === 'owner' && collab.participants.length > 1
+                      ? 'End meeting for everyone'
+                      : 'Leave meeting'}
+                  </button>
                   <div className="my-1 h-px bg-[#EEF0F6]" />
                   <div className="px-3 pb-1 pt-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#697386]">
                     Board background
@@ -1287,21 +1295,27 @@ export function BoardPage() {
             </button>
           )}
 
-          {role !== 'owner' && (
-            <button
-              type="button"
-              onClick={() => {
-                setLeaveError(null);
-                setShowLeaveConfirm(true);
-              }}
-              title="Leave this room / meeting"
-              aria-label="Leave room"
-              className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-2.5 text-xs font-semibold text-[#C2413B] transition hover:bg-red-100"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Leave</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              setLeaveError(null);
+              setShowLeaveConfirm(true);
+            }}
+            title={
+              role === 'owner' && collab.participants.length > 1
+                ? 'End meeting for everyone'
+                : 'Leave this meeting'
+            }
+            aria-label={
+              role === 'owner' && collab.participants.length > 1 ? 'End meeting' : 'Leave meeting'
+            }
+            className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-2.5 text-xs font-semibold text-[#C2413B] transition hover:bg-red-100"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">
+              {role === 'owner' && collab.participants.length > 1 ? 'End meeting' : 'Leave'}
+            </span>
+          </button>
 
           {/* Panel tabs */}
           <div className="flex rounded-xl border border-[#E6E8F2] bg-[#F6F5FF] p-0.5">
@@ -2203,10 +2217,38 @@ export function BoardPage() {
               <LogOut className="h-5 w-5" />
             </div>
             <h3 id="leave-room-title" className="text-base font-semibold text-[#1E2235]">
-              Want to leave the meeting?
+              {role === 'owner' && collab.participants.length > 1
+                ? 'End the meeting for everyone?'
+                : 'Want to leave the meeting?'}
             </h3>
             <p className="mt-1.5 text-xs leading-relaxed text-[#5B5F7B]">
-              You will leave <span className="font-semibold text-[#1E2235]">{board?.title ?? 'this board'}</span> and return to your dashboard. You&apos;ll need a new invite or share link to rejoin.
+              {role === 'owner' && collab.participants.length > 1 ? (
+                <>
+                  This will end the live session on{' '}
+                  <span className="font-semibold text-[#1E2235]">
+                    {board?.title ?? 'this board'}
+                  </span>{' '}
+                  for all {collab.participants.length} participants and return everyone to the
+                  dashboard. All saved board work stays safe.
+                </>
+              ) : role === 'owner' ? (
+                <>
+                  You will leave{' '}
+                  <span className="font-semibold text-[#1E2235]">
+                    {board?.title ?? 'this board'}
+                  </span>{' '}
+                  and return to your dashboard. Your board will remain saved.
+                </>
+              ) : (
+                <>
+                  You will leave{' '}
+                  <span className="font-semibold text-[#1E2235]">
+                    {board?.title ?? 'this board'}
+                  </span>{' '}
+                  and return to your dashboard. You&apos;ll need a new invite or share link to
+                  rejoin.
+                </>
+              )}
             </p>
             {leaveError && (
               <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-[#C2413B]">
@@ -2229,7 +2271,14 @@ export function BoardPage() {
                   setLeavingBoard(true);
                   setLeaveError(null);
                   try {
-                    if (user) {
+                    if (role === 'owner' && collab.participants.length > 1) {
+                      await apiFetch(`/api/boards/${boardId}/end-meeting`, { method: 'POST' });
+                      setShowLeaveConfirm(false);
+                      navigate('/dashboard');
+                    } else if (role === 'owner') {
+                      setShowLeaveConfirm(false);
+                      navigate('/dashboard');
+                    } else if (user) {
                       await apiFetch(`/api/boards/${boardId}/leave`, { method: 'POST' });
                       setShowLeaveConfirm(false);
                       navigate('/dashboard');
@@ -2246,9 +2295,37 @@ export function BoardPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#C2413B] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#A63530] disabled:opacity-50"
               >
                 {leavingBoard && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                Yes, leave
+                {role === 'owner' && collab.participants.length > 1
+                  ? 'Yes, end meeting'
+                  : 'Yes, leave'}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {meetingEndedBy && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div
+            className="w-full max-w-sm rounded-2xl border border-[#DDD8FF] bg-white p-6 text-center shadow-2xl"
+            role="alertdialog"
+            aria-modal="true"
+          >
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-indigo-50 text-[#5B4DFF]">
+              <LogOut className="h-6 w-6" />
+            </div>
+            <h3 className="text-base font-bold text-[#1E2235]">Meeting ended</h3>
+            <p className="mt-1.5 text-xs text-[#5B5F7B]">
+              <span className="font-semibold text-[#1E2235]">{meetingEndedBy}</span> ended this
+              meeting for everyone. Returning to your dashboard...
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate(user ? '/dashboard' : '/auth')}
+              className="mt-5 w-full rounded-xl bg-[#5B4DFF] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#493CE6]"
+            >
+              Back to dashboard
+            </button>
           </div>
         </div>
       )}

@@ -336,6 +336,28 @@ boardsRouter.post(
   }
 );
 
+// Board owner can end the active meeting/session for all live participants
+boardsRouter.post(
+  '/:boardId/end-meeting',
+  requireBoardPermission('board:manage_members'),
+  async (req, res, next) => {
+    try {
+      const boardId = String(req.params.boardId);
+      const board = await Board.findById(boardId).lean();
+      if (!board) throw new HttpError(404, 'Board not found', 'BOARD_NOT_FOUND');
+
+      void crdtClient.broadcastMeta(boardId, {
+        type: 'meeting_ended',
+        endedBy: req.auth!.name,
+        boardTitle: board.title,
+      });
+      res.json({ ok: true, ended: true });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 boardsRouter.get(
   '/:boardId/share-links',
   requireBoardPermission('board:share'),
