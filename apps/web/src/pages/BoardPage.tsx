@@ -68,6 +68,7 @@ import { ActionItemsPanel } from '../components/ActionItemsPanel';
 import { VoiceToSticky } from '../components/VoiceToSticky';
 
 const STICKY_COLORS = ['#FEF08A', '#BFDBFE', '#BBF7D0', '#FBCFE8', '#FED7AA', '#DDD6FE'];
+const TEXT_COLORS = ['#1E293B', '#5557D9', '#C2413B', '#15803D', '#B45309', '#7E22CE', '#FFFFFF'];
 
 function SyncBadge({ status }: { status: SyncStatus }) {
   const styles: Record<SyncStatus, { cls: string; label: string; icon: React.ReactNode }> = {
@@ -1493,6 +1494,62 @@ export function BoardPage() {
                 aria-label={`Set color ${c}`}
               />
             ))}
+            <div className="h-4 w-px bg-[#E3E7ED]" />
+            {/* Adjustable Text Size */}
+            <div className="flex shrink-0 items-center gap-1 rounded-lg bg-[#F6F5FF] px-1 py-0.5" title="Text size">
+              <button
+                type="button"
+                onClick={() => {
+                  for (const o of selectedObjects) {
+                    const current = o.style?.fontSize ?? (o.type === 'text' ? 18 : 14);
+                    const next = Math.max(10, current - 2);
+                    collab.updateObject(o.id, { style: { ...o.style, fontSize: next } });
+                  }
+                }}
+                className="flex h-6 w-6 items-center justify-center rounded text-xs font-bold text-[#475569] transition hover:bg-white hover:text-[#5B4DFF]"
+                title="Decrease text size"
+                aria-label="Decrease text size"
+              >
+                A-
+              </button>
+              <span className="min-w-[24px] text-center font-mono text-[11px] font-semibold text-[#1E2235]">
+                {selectedObjects[0]?.style?.fontSize ?? (selectedObjects[0]?.type === 'text' ? 18 : 14)}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  for (const o of selectedObjects) {
+                    const current = o.style?.fontSize ?? (o.type === 'text' ? 18 : 14);
+                    const next = Math.min(64, current + 2);
+                    collab.updateObject(o.id, { style: { ...o.style, fontSize: next } });
+                  }
+                }}
+                className="flex h-6 w-6 items-center justify-center rounded text-xs font-bold text-[#475569] transition hover:bg-white hover:text-[#5B4DFF]"
+                title="Increase text size"
+                aria-label="Increase text size"
+              >
+                A+
+              </button>
+            </div>
+            {/* Adjustable Text Color */}
+            <div className="flex shrink-0 items-center gap-1" title="Text color">
+              <span className="text-[11px] font-bold text-[#697386]">A</span>
+              {TEXT_COLORS.map((tc) => (
+                <button
+                  key={tc}
+                  type="button"
+                  onClick={() => {
+                    for (const o of selectedObjects) {
+                      collab.updateObject(o.id, { style: { ...o.style, textColor: tc } });
+                    }
+                  }}
+                  style={{ backgroundColor: tc }}
+                  className="h-4 w-4 rounded-full border border-black/20 transition hover:scale-110"
+                  title={`Text color ${tc}`}
+                  aria-label={`Set text color ${tc}`}
+                />
+              ))}
+            </div>
             <div className="h-4 w-px bg-[#E3E7ED]" />
             <button
               type="button"
