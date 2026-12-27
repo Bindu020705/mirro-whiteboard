@@ -197,8 +197,17 @@ export const aiSummaryOutputSchema = z.object({
     .array(
       z.object({
         task: z.string().trim().min(1).max(400),
-        owner: z.string().max(100).optional(),
-        priority: z.enum(['low', 'medium', 'high']).optional(),
+        owner: z
+          .string()
+          .max(100)
+          .nullable()
+          .optional()
+          .transform((v) => v ?? undefined),
+        priority: z
+          .enum(['low', 'medium', 'high'])
+          .nullable()
+          .optional()
+          .transform((v) => v ?? 'medium'),
       })
     )
     .max(30),
