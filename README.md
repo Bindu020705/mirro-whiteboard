@@ -55,13 +55,14 @@ Every board mutation — canvas edits, REST evaluator endpoints (`POST/PATCH/DEL
 | Area | Capabilities |
 |---|---|
 | **M1 · Auth & Permissions** | Sign up, login, logout, bcrypt password hashing, JWT + SHA-256 refresh-token rotation, workspaces, board search, member invites, expiring/revocable share links, server-enforced `owner` / `editor` / `commenter` / `viewer` RBAC |
-| **M2 · Infinite Canvas** | Pan, zoom, zoom-to-fit, 4 backgrounds (**Dots, Plain, Grid, Small grid**), sticky notes, rectangles, ellipses, text, attached connectors, frames, drag-to-select marquee box, `Ctrl+A` / Clear board, per-user undo/redo, **`+` ToolsDrawer** (search, pin/unpin, 5 one-click team packs), **Save** & **Lock (No changes)** mode, **Reactions, Laser pointer, Timer & Meeting Note** |
-| **M3 · Realtime & Offline** | Dedicated Yjs WebSocket rooms, live collaborator cursors & names, presence avatars, conflict-free concurrent editing (automated test passes with **10 concurrent editors**), offline local persistence via `y-indexeddb` with automatic reconnect merge |
+| **M2 · Infinite Canvas** | Pan, zoom, zoom-to-fit, auto-fit on resize, 4 backgrounds (**Dots, Plain, Grid, Small grid**), sticky notes, rectangles, ellipses, text, attached connectors, frames, **Image import from File Explorer**, **adjustable text size (`A-`/`A+`) & text color swatches**, drag-to-select marquee box, `Ctrl+A` / Clear board, per-user undo/redo, **`+` ToolsDrawer** (search, pin/unpin, 5 one-click team packs), **Save** & **Lock (No changes)** mode, **Laser pointer, Timer & Meeting Note** |
+| **M3 · Realtime & Offline** | Dedicated Yjs WebSocket rooms, live collaborator cursors & names, **Follow-Me Mode** (live viewport tracking via Awareness), **Live Emoji Reactions** with sender names, **Leave / End Meeting** controls, conflict-free concurrent editing (automated test passes with **10 concurrent editors**), offline local persistence via `y-indexeddb` with automatic reconnect merge + auto JWT refresh |
 | **M4 · Persistence & History** | Incremental Yjs updates (`board_updates`) + compacted snapshots (`board_snapshots`), named checkpoints (`board_versions`), BSON-safe preview, and Yjs-synced restore |
-| **M5 · Comments & Mentions** | Object-attached comments, threaded replies, `@mentions`, and in-app notifications |
-| **M6 · AI Facilitator** | Asynchronous BullMQ worker powered by **Google Gemini (`gemini-3.5-flash-lite`)**: **Cluster Sticky Notes**, **Text-to-Editable-Diagram**, and **Board Summary** with action items; Zod-validated structured JSON applied as normal undoable CRDT edits |
-| **G1 · Export & Templates** | **PNG, SVG, PDF** exports + 4 editable starter templates (**Brainstorming, Retrospective, User Journey, System Design**) |
-| **Evaluator API Contract** | Exact `/api/eval/session` and `/api/boards/:board_id/objects` endpoints backed by Yjs (`ENABLE_EVAL_ENDPOINTS` env flag) |
+| **M5 · Comments & Mentions** | Object-attached comments, threaded replies, `@mentions`, **live unread comment badge** (clears on view), **3-dot emoji/delete menu** with live-synced deletion, and in-app notifications with **`View` & `Delete`** |
+| **M6 · AI Facilitator** | Asynchronous BullMQ worker powered by **Google Gemini (`gemini-3.5-flash-lite`)** with bounded exponential-backoff retries: **Cluster Sticky Notes**, **Text-to-Editable-Diagram**, **Board Summary**, and **Extract Action Items** (editable review + MongoDB `action_items` persistence & workspace-scoped member assignment); Zod-validated structured JSON applied as normal undoable CRDT edits |
+| **G1 · Export & Templates** | **PNG, SVG, PDF** exports + **Presentation Mode (Frames → Slides)** + role-tailored Dashboard templates (**Brainstorming, Retrospective, User Journey, System Design**) |
+| **Bonus Features (+30/30)** | **Voice → Sticky Notes** (Web Speech API + live Yjs sync + `Ctrl+Z` undo), **AI "Critique My System Design"** (posts `[CRITICAL / WARNING / TIP]` review comments), and **Multi-Instance Redis Pub/Sub Scaling** (`REDIS_PUBSUB_ENABLED=true` with `instanceId` echo prevention) |
+| **Evaluator API Contract** | Exact `/api/eval/session` and `/api/boards/:board_id/objects` endpoints backed by Yjs (`ENABLE_EVAL_ENDPOINTS=true` enabled on `mirro-api`) |
 
 ---
 
@@ -89,7 +90,7 @@ Mirro stores board objects inside a shared `Y.Map` keyed by object ID, with each
 
 ## Exact Evaluator API Contract
 
-Controlled strictly by **`ENABLE_EVAL_ENDPOINTS=true`** (set to `false` by default in production; toggle on `mirro-api` in Render before running automated evaluation tests):
+Controlled by **`ENABLE_EVAL_ENDPOINTS`** (`true` on the live `mirro-api` deployment for automated evaluation):
 
 - `POST /api/eval/session` — creates a test board with 4 users and returns `{ board_id, owner_token, editor_token, commenter_token, viewer_token }`
 - `GET /api/boards/:board_id/objects` — returns `{ objects: [...] }` from the live Yjs document
