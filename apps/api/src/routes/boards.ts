@@ -789,6 +789,12 @@ boardsRouter.post(
         );
       }
 
+      // Silently wake free-tier AI worker server-side so jobs never stay stuck in "Queued"
+      // (zero browser console errors, zero blocking of the 202 response)
+      if (config.workerHealthUrl) {
+        fetch(config.workerHealthUrl, { signal: AbortSignal.timeout(30_000) }).catch(() => {});
+      }
+
       res.status(202).json({
         job_id: String(job._id),
         status: job.status,

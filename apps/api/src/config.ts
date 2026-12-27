@@ -19,6 +19,9 @@ export const config = {
   internalSecret:
     process.env.INTERNAL_SERVICE_SECRET ?? 'mirro-dev-internal-secret-change-in-production',
   realtimeInternalUrl: process.env.REALTIME_INTERNAL_URL ?? 'http://127.0.0.1:1234',
+  workerHealthUrl:
+    process.env.WORKER_HEALTH_URL ??
+    (process.env.NODE_ENV === 'production' ? 'https://mirro-worker.onrender.com/health' : ''),
   aiProvider: process.env.AI_PROVIDER ?? 'openai',
   aiApiKey: process.env.AI_API_KEY ?? '',
   enableEvalEndpoints: process.env.ENABLE_EVAL_ENDPOINTS === 'true',
