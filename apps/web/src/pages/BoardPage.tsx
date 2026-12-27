@@ -1356,15 +1356,11 @@ export function BoardPage() {
               }
             >
               <MessageSquare className="h-4 w-4" />
-              {unreadComments > 0 ? (
+              {unreadComments > 0 && (
                 <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] animate-pulse items-center justify-center rounded-full bg-[#C2413B] px-1 text-[9px] font-bold leading-none text-white shadow-sm ring-2 ring-white">
                   {unreadComments > 9 ? '9+' : unreadComments}
                 </span>
-              ) : comments.length > 0 ? (
-                <span className="absolute -right-1 -top-1 flex h-3.5 min-w-[14px] items-center justify-center rounded-full bg-[#5B4DFF] px-1 text-[9px] font-semibold leading-none text-white ring-1 ring-white">
-                  {comments.length > 99 ? '99+' : comments.length}
-                </span>
-              ) : null}
+              )}
             </button>
             <button
               type="button"
